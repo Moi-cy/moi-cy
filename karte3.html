@@ -117,6 +117,7 @@
     const searchLayer = L.layerGroup().addTo(map);
     const routeLayer = L.layerGroup().addTo(map);
     const byId = new Map();
+
     let activeTab = "near";
     let nearPoint = null;
     let fromPoint = null;
@@ -377,7 +378,18 @@
 
     async function readJsonResponse(response, serviceName) {
         const body = await response.text();
-        const preview = body.replace(/\s+/g, " ").slice(0, 200);
+
+        const preview = body
+            .replace(/<script[\s\S]*?<\/script>/gi, " ")
+            .replace(/<style[\s\S]*?<\/style>/gi, " ")
+            .replace(/<[^>]*>/g, " ")
+            .replace(/&nbsp;/gi, " ")
+            .replace(/&lt;/gi, "<")
+            .replace(/&gt;/gi, ">")
+            .replace(/&amp;/gi, "&")
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 300);
 
         if (!response.ok) {
             throw new Error(
@@ -471,7 +483,7 @@
             "https://overpass.kumi.systems/api/interpreter"
         ];
 
-        let lastError;
+        const errors = [];
 
         for (const endpoint of endpoints) {
             try {
@@ -480,22 +492,24 @@
                     body: query
                 });
 
-                return await readJsonResponse(response, `OpenStreetMap-Suche (${endpoint})`);
+                return await readJsonResponse(
+                    response,
+                    `OpenStreetMap-Suche (${endpoint})`
+                );
             } catch (error) {
-                lastError = error;
+                errors.push(error.message);
             }
         }
 
-        throw lastError || new Error("Die Skateplatzdaten konnten nicht geladen werden.");
+        throw new Error(
+            `Beide OpenStreetMap-Dienste sind fehlgeschlagen. ${errors.join(" | ")}`
+        );
     }
 
     function overpassClause(aroundExpression) {
         return `
-            nwr["leisure"="skatepark"](${aroundExpression});
-            nwr["leisure"="skate_park"](${aroundExpression});
-            nwr["amenity"="skatepark"](${aroundExpression});
-            nwr["sport"="skateboard"](${aroundExpression});
-            nwr["sport"="skateboarding"](${aroundExpression});
+            nwr[~"^(leisure|amenity)$"~"^skate_?park$"](${aroundExpression});
+            nwr["sport"~"^skateboard(ing)?$"](${aroundExpression});
             nwr["skatepark"="yes"](${aroundExpression});
         `;
     }
@@ -503,6 +517,7 @@
     async function loadAround(point, radiusKm) {
         const radiusM = Math.round(radiusKm * 1000);
         const around = `around:${radiusM},${point[0]},${point[1]}`;
+
         const query =
             `[out:json][timeout:35];(${overpassClause(around)});out center tags;`;
 
@@ -511,6 +526,10 @@
     }
 
     async function loadMapView() {
+        if (activeTab === "route" || nearPoint || routeCoordinates) {
+            return;
+        }
+
         if (map.getZoom() < 7) {
             status("Zoome näher heran, um Skateplätze in diesem Kartenausschnitt zu laden.");
             return;
@@ -532,9 +551,14 @@
 
         try {
             const data = await overpass(query);
+
+            if (activeTab === "route" || nearPoint || routeCoordinates) {
+                return;
+            }
+
             const added = dedupeAndDraw(data.elements || []);
 
-            if (added.length && activeTab === "near" && !nearPoint) {
+            if (added.length) {
                 status(
                     `${added.length} Skateplätze im sichtbaren Kartenausschnitt geladen. Verschiebe oder vergrößere die Karte für weitere Plätze.`
                 );
@@ -542,14 +566,14 @@
         } catch (error) {
             lastViewKey = "";
 
-            if (activeTab === "near" && !nearPoint) {
+            if (activeTab === "near" && !nearPoint && !routeCoordinates) {
                 status(`Kartenausschnitt konnte nicht geladen werden: ${error.message}`);
             }
         }
     }
 
     function dedupeAndDraw(elements) {
-        const added = [];
+        const found = [];
         const seen = new Set();
 
         for (const element of elements) {
@@ -558,10 +582,10 @@
             seen.add(key);
 
             const marker = byId.get(key) || drawPark(element);
-            if (marker) added.push(marker);
+            if (marker) found.push(marker);
         }
 
-        return added;
+        return found;
     }
 
     async function runNearbySearch() {
@@ -619,9 +643,15 @@
             );
 
             const elements = await loadAround(nearPoint.point, radiusKm);
+
             if (thisRequest !== requestNumber) return;
 
-            const markers = dedupeAndDraw(elements);
+            const withinRadius = elements.filter(element => {
+                const point = elementPoint(element);
+                return point && haversine(nearPoint.point, point) <= radiusKm;
+            });
+
+            const markers = dedupeAndDraw(withinRadius);
 
             for (const marker of markers) {
                 marker._distance = haversine(
@@ -632,8 +662,11 @@
 
             const visible = markers.filter(
                 marker =>
-                    $("parkFilter").value === "all" ||
-                    marker._parkInfo.area
+                    marker._distance <= radiusKm &&
+                    (
+                        $("parkFilter").value === "all" ||
+                        marker._parkInfo.area
+                    )
             );
 
             showResults(
@@ -788,8 +821,12 @@
 
             setBusy(button, true, "Skateplätze entlang der Route …");
 
+            const routeLineForSearch = routeCoordinates.map(
+                ([lat, lon]) => [lon, lat]
+            );
+
             const elements = await loadAlongRoute(
-                routeCoordinates.map(([lat, lon]) => [lon, lat]),
+                routeLineForSearch,
                 radiusKm
             );
 
@@ -800,7 +837,7 @@
             for (const marker of markers) {
                 marker._distance = closestDistanceToRoute(
                     [marker._parkInfo.point[1], marker._parkInfo.point[0]],
-                    routeCoordinates.map(([lat, lon]) => [lon, lat])
+                    routeLineForSearch
                 );
             }
 
@@ -830,7 +867,7 @@
             );
         } catch (error) {
             if (thisRequest === requestNumber) {
-                status(`${error.message} Bitte prüfe die Ortsnamen und versuche es erneut.`);
+                status(error.message || "Die Routensuche ist fehlgeschlagen.");
             }
         } finally {
             stopLoadTimer();
