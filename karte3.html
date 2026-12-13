@@ -90,6 +90,7 @@
             </section>
 
             <div id="status" class="status" role="status" aria-live="polite">Wähle eine Suche aus. Du kannst die Karte auch verschieben und vergrößern.</div>
+            <div id="loadTimer" class="hint" hidden aria-live="polite"></div>
             <div id="results" class="results" aria-live="polite"></div>
             <p class="hint">Kartendaten: © OpenStreetMap-Mitwirkende. Die Skateplätze werden aus OpenStreetMap abgerufen und sind möglicherweise nicht vollständig.</p>
         </aside>
@@ -127,16 +128,43 @@
 
     const $ = id => document.getElementById(id);
     const status = message => { $("status").textContent = message; };
+    let loadStartedAt = null;
+    let loadTimerInterval = null;
+
+    function startLoadTimer() {
+        loadStartedAt = performance.now();
+        $("loadTimer").hidden = false;
+        $("loadTimer").textContent = "Ladezeit: 0,0 s";
+        clearInterval(loadTimerInterval);
+        loadTimerInterval = setInterval(() => {
+            if (loadStartedAt !== null) {
+                const seconds = ((performance.now() - loadStartedAt) / 1000).toFixed(1).replace(".", ",");
+                $("loadTimer").textContent = `Ladezeit: ${seconds} s`;
+            }
+        }, 100);
+    }
+
+    function stopLoadTimer() {
+        if (loadStartedAt === null) return;
+        const seconds = ((performance.now() - loadStartedAt) / 1000).toFixed(1).replace(".", ",");
+        clearInterval(loadTimerInterval);
+        loadTimerInterval = null;
+        loadStartedAt = null;
+        $("loadTimer").textContent = `Letzter Ladevorgang: ${seconds} s`;
+    }
     const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
 
     function setBusy(button, busy, text) {
-        button.disabled = busy;
         if (busy) {
-            button.dataset.oldText = button.textContent;
+            if (!button.disabled) button.dataset.oldText = button.textContent;
+            button.disabled = true;
             button.textContent = text;
-        } else if (button.dataset.oldText) {
-            button.textContent = button.dataset.oldText;
-            delete button.dataset.oldText;
+        } else {
+            button.disabled = false;
+            if (button.dataset.oldText) {
+                button.textContent = button.dataset.oldText;
+                delete button.dataset.oldText;
+            }
         }
     }
 
@@ -314,7 +342,7 @@
     }
 
     function overpassClause(aroundExpression) {
-        return `nwr["leisure"="skatepark"](${aroundExpression});nwr["amenity"="skatepark"](${aroundExpression});nwr["sport"="skateboarding"](${aroundExpression});nwr["skatepark"="yes"](${aroundExpression});`;
+        return `nwr["leisure"="skatepark"](${aroundExpression});nwr["leisure"="skate_park"](${aroundExpression});nwr["amenity"="skatepark"](${aroundExpression});nwr["sport"="skateboard"](${aroundExpression});nwr["sport"="skateboarding"](${aroundExpression});nwr["skatepark"="yes"](${aroundExpression});`;
     }
 
     async function loadAround(point, radiusKm) {
@@ -354,10 +382,12 @@
 
     function dedupeAndDraw(elements) {
         const added = [];
+        const seen = new Set();
         for (const element of elements) {
             const key = `${element.type}/${element.id}`;
-            if (byId.has(key)) continue;
-            const marker = drawPark(element);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const marker = byId.get(key) || drawPark(element);
             if (marker) added.push(marker);
         }
         return added;
@@ -365,19 +395,28 @@
 
     async function runNearbySearch() {
         const button = $("nearSearch");
-        if (!nearPoint) {
-            status("Wähle bitte einen Ort aus den Suchvorschlägen aus.");
+        if (button.disabled) return;
+        if (!nearPoint && !$("placeInput").value.trim()) {
+            status("Gib bitte zuerst einen Ort ein.");
             $("placeInput").focus();
             return;
         }
         const thisRequest = ++requestNumber;
-        setBusy(button, true, "Suche Skateplätze …");
-        status("Suche in OpenStreetMap nach Skateplätzen im gewählten Umkreis …");
-        parkLayer.clearLayers(); byId.clear(); searchLayer.clearLayers();
-        const radiusKm = Number($("nearRadius").value);
-        L.circle(nearPoint.point, { radius: radiusKm * 1000, color: "#168cff", weight: 2, fillOpacity: 0.08 }).addTo(searchLayer);
-        map.setView(nearPoint.point, radiusKm > 20 ? 9 : radiusKm > 8 ? 10 : 12);
+        setBusy(button, true, nearPoint ? "Suche Skateplätze …" : "Suche den Ort …");
+        startLoadTimer();
         try {
+            if (!nearPoint) {
+                const hits = await geocode($("placeInput").value.trim());
+                if (!hits.length) throw new Error("Der Ort wurde nicht gefunden. Prüfe bitte die Schreibweise.");
+                nearPoint = hits[0];
+                $("placeInput").value = nearPoint.name;
+                $("placeChoices").replaceChildren();
+            }
+            status("Suche in OpenStreetMap nach Skateplätzen im gewählten Umkreis …");
+            parkLayer.clearLayers(); byId.clear(); searchLayer.clearLayers();
+            const radiusKm = Number($("nearRadius").value);
+            L.circle(nearPoint.point, { radius: radiusKm * 1000, color: "#168cff", weight: 2, fillOpacity: 0.08 }).addTo(searchLayer);
+            map.setView(nearPoint.point, radiusKm > 20 ? 9 : radiusKm > 8 ? 10 : 12);
             const elements = await loadAround(nearPoint.point, radiusKm);
             if (thisRequest !== requestNumber) return;
             const markers = dedupeAndDraw(elements);
@@ -386,8 +425,8 @@
             showResults(visible, "In diesem Umkreis wurden keine passenden Skateplätze in OpenStreetMap gefunden.");
             status(`${visible.length} Skateplätze im Umkreis von ${radiusKm} km um ${nearPoint.name} gefunden. Die Einträge können unvollständig sein.`);
         } catch (error) {
-            if (thisRequest === requestNumber) status(`${error.message} Bitte warte kurz und versuche es erneut.`);
-        } finally { if (thisRequest === requestNumber) setBusy(button, false); }
+            if (thisRequest === requestNumber) status(error.message || "Die Suche ist fehlgeschlagen. Bitte versuche es erneut.");
+        } finally { stopLoadTimer(); if (thisRequest === requestNumber) setBusy(button, false); }
     }
 
     function routeSamples(latlngs, stepKm) {
@@ -426,6 +465,7 @@
         }
         const thisRequest = ++requestNumber;
         setBusy(button, true, "Route wird berechnet …");
+        startLoadTimer();
         status("Berechne die Route und suche anschließend Skateplätze entlang des Weges …");
         parkLayer.clearLayers(); byId.clear(); searchLayer.clearLayers(); routeLayer.clearLayers();
         $("routeInfo").hidden = true;
@@ -458,7 +498,7 @@
             status(`${visible.length} Skateplätze innerhalb von ${radiusKm} km der Route gefunden. Die Einträge können unvollständig sein.`);
         } catch (error) {
             if (thisRequest === requestNumber) status(`${error.message} Bitte prüfe die Ortsnamen und versuche es erneut.`);
-        } finally { if (thisRequest === requestNumber) setBusy(button, false); }
+        } finally { stopLoadTimer(); if (thisRequest === requestNumber) setBusy(button, false); }
     }
 
     function switchTab(tab) {
