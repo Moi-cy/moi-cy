@@ -1,11 +1,11 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101114"><title>Skateplätze in Europa – Moi-cy</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-:root{--bg:#101114;--s:#1b1d22;--t:#f2f2ee;--m:#a2a5ad;--a:#ffc531}
+:root{--bg:#101114;--s:#1b1d22;--t:#f2f2ee;--m:#a2a5ad;--a:#f2f2ee}
 *{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;background:var(--bg);color:var(--t);font:15px/1.45 system-ui,sans-serif}
 aside{width:370px;overflow:auto;padding:16px}#map{flex:1}
-.dark .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.9)}
-h1{font:800 28px/1.1 "Arial Narrow",system-ui;margin:8px 0}a{color:var(--a)}
+.back{display:inline-block;border:1px solid #383b43;border-radius:8px;padding:8px 12px;text-decoration:none}
+h1{font:700 26px/1.15 system-ui;margin:8px 0}a{color:var(--a)}
 input,select,button{font:inherit;color:var(--t);background:var(--s);border:1px solid #383b43;border-radius:8px;padding:9px;width:100%;margin:4px 0}
 button{cursor:pointer}.main{background:var(--a);color:#101114;font-weight:700}
 .row{display:flex;gap:6px}.row>button.x{width:44px}[hidden]{display:none!important}
@@ -14,26 +14,26 @@ button{cursor:pointer}.main{background:var(--a);color:#101114;font-weight:700}
 @media(max-width:700px){body{flex-direction:column-reverse}aside{width:100%;height:50%}}
 </style></head><body>
 <aside>
-<a href="skateplaetze.html">Zur Skateplatzliste</a><h1>Skateplätze in Europa</h1>
+<a class="back" href="skateplaetze.html">← Zurück zu den Skateplätzen</a><h1>Skateplätze in Europa</h1>
 <div class="row"><button id="tabN">In der Nähe</button><button id="tabR">Entlang einer Route</button></div>
 <div id="stops"></div>
 <div id="routeUi" hidden><button id="add">Zwischenstopp hinzufügen</button>
 <select id="mode"><option value="car">Auto</option><option value="bike">Fahrrad</option><option value="foot">Zu Fuß</option></select></div>
 <button id="me">Meinen Standort als Start</button>
 <label>Umkreis / Abstand zur Route: <b id="rv">5</b> km<input id="r" type="range" min="1" max="50" value="5"></label>
-<select id="type"><option value="">Alle Arten</option><option value="skate">Skatepark</option><option value="pump">Pumptrack</option><option value="indoor">Halle</option><option value="lit">Beleuchtet</option><option value="fav">Meine Favoriten</option></select>
+<select id="type"><option value="">Alle Arten</option><option value="skate">Skatepark</option><option value="pump">Pumptrack</option><option value="indoor">Halle</option><option value="lit">Beleuchtet</option></select>
 <button class="main" id="go">Skateplätze suchen</button>
-<button id="share">Link zur Suche kopieren</button><button id="live" hidden>Live-Navigation starten</button>
+<button id="live" hidden>Live-Navigation starten</button>
+<p><small>Je länger die Strecke und je größer der Umkreis, desto länger dauert die Suche.</small></p>
 <div id="msg" role="status"></div><div id="nav"></div><div id="list"></div>
 <p><small>Daten: © OpenStreetMap-Mitwirkende, möglicherweise unvollständig.</small></p>
-</aside><div id="map" class="dark"></div>
+</aside><div id="map"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const map=L.map('map').setView([50,10],5),layer=L.layerGroup().addTo(map),routeLayer=L.layerGroup().addTo(map);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
-let route=false,line=null,steps=[],watch=null,me,favs=[];
-try{favs=JSON.parse(localStorage.favs||'[]')}catch(e){}
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+let route=false,line=null,steps=[],watch=null,me;
 const json=async u=>{const r=await fetch(u);if(!r.ok)throw Error('Dienst nicht erreichbar ('+r.status+')');return r.json()};
 const km=(a,b)=>map.distance(a,b)/1000;
 function stop(label,val='',pos){
@@ -51,7 +51,7 @@ async function locate(i){if(i.pos)return i.pos;const j=await json('https://photo
 async function getRoute(pts){const m=$('mode').value;
  const j=await json(`https://routing.openstreetmap.de/routed-${m}/route/v1/driving/${pts.map(p=>p[1]+','+p[0]).join(';')}?overview=full&geometries=geojson&steps=true`);
  const r=j.routes[0];line=r.geometry.coordinates.map(c=>[c[1],c[0]]);steps=r.legs.flatMap(l=>l.steps);
- routeLayer.clearLayers();L.polyline(line,{color:'#ffc531',weight:5}).addTo(routeLayer);map.fitBounds(line);$('live').hidden=false;
+ routeLayer.clearLayers();L.polyline(line,{color:'#f2f2ee',weight:5}).addTo(routeLayer);map.fitBounds(line);$('live').hidden=false;
  $('nav').innerHTML=`<p><b>${(r.distance/1000).toFixed(1)} km, ${Math.round(r.duration/60)} min</b></p><details><summary>Abbiegehinweise</summary><ol>${steps.map(s=>'<li>'+esc(text(s))+' <small>'+Math.round(s.distance)+' m</small></li>').join('')}</ol></details>`}
 function text(s){const m=s.maneuver,d={left:'Links abbiegen',right:'Rechts abbiegen','slight left':'Leicht links','slight right':'Leicht rechts','sharp left':'Scharf links','sharp right':'Scharf rechts',straight:'Geradeaus',uturn:'Wenden'};
  const a=m.type=='depart'?'Losfahren':m.type=='arrive'?'Ziel oder Zwischenstopp erreicht':/roundabout|rotary/.test(m.type)?'Kreisverkehr, Ausfahrt '+(m.exit||''):d[m.modifier]||'Weiter';return a+(s.name?' auf '+s.name:'')}
@@ -65,36 +65,37 @@ async function load(pts,rad){
  const key='sk:'+q;let old;
  try{old=JSON.parse(localStorage[key]||'null')}catch(e){}
  if(old&&Date.now()-old.time<6048e5)return old.d;
- // zwei Server gleichzeitig fragen, die schnellere Antwort zählt
- let j;try{j=await Promise.any(['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'].map(async u=>{const r=await json(u+'?data='+encodeURIComponent(q));if(r.remark)throw Error(r.remark);return r}))}
- catch(e){if(old)return old.d;throw Error('Die Kartenserver sind gerade überlastet. Versuch es gleich noch einmal.')}
+ let j;const servers=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'];
+ for(let n=0;n<6&&!j;n++){
+  if(n){$('msg').textContent=`Server ausgelastet, neuer Versuch ${n+1} von 6 …`;await new Promise(f=>setTimeout(f,n*3000))}
+  try{const r=await json(servers[n%2]+'?data='+encodeURIComponent(q));if(!r.remark)j=r}catch(e){}}
+ if(!j){if(old)return old.d;throw Error('Die Server antworten gerade nicht. Versuch es in ein paar Minuten noch einmal oder wähle einen kleineren Umkreis.')}
  const d=j.elements.map(e=>({id:e.type+e.id,lat:e.lat??e.center.lat,lon:e.lon??e.center.lon,tags:e.tags||{}}));
  try{localStorage[key]=JSON.stringify({time:Date.now(),d})}catch(e){}
  return d}
-const match=(p,f)=>{const t=p.tags;return !f||(f=='fav'?favs.includes(p.id):f=='pump'?t.leisure=='pumptrack':f=='indoor'?t.indoor=='yes'||!!t.building:f=='lit'?t.lit=='yes':t.leisure!='pumptrack')};
+const match=(p,f)=>{const t=p.tags;return !f||(f=='pump'?t.leisure=='pumptrack':f=='indoor'?t.indoor=='yes'||!!t.building:f=='lit'?t.lit=='yes':t.leisure!='pumptrack')};
 async function search(){
  try{$('msg').textContent='Suche läuft …';$('nav').innerHTML='';$('list').innerHTML='';layer.clearLayers();routeLayer.clearLayers();$('live').hidden=true;line=null;
  const pts=[];for(const i of document.querySelectorAll('#stops input'))if(i.value)pts.push(await locate(i));
  if(pts.length<(route?2:1))throw Error(route?'Gib Start und Ziel ein.':'Gib einen Ort ein.');
  const rad=+$('r').value;
- if(route)await getRoute(pts);else{const c=L.circle(pts[0],{radius:rad*1000,color:'#ffc531',fillOpacity:.05}).addTo(routeLayer);map.fitBounds(c.getBounds())}
+ if(route)await getRoute(pts);else{const c=L.circle(pts[0],{radius:rad*1000,color:'#f2f2ee',fillOpacity:.05}).addTo(routeLayer);map.fitBounds(c.getBounds())}
  const all=await load(route?line:[pts[0]],rad);
  const found=all.filter(p=>match(p,$('type').value)).map(p=>({...p,d:route?toLine([p.lat,p.lon],line):km(pts[0],[p.lat,p.lon])})).filter(p=>p.d<=rad).sort((a,b)=>a.d-b.d);
  $('msg').textContent=found.length?found.length+' Plätze gefunden':'Keine Plätze gefunden. Vergrößere den Umkreis.';
  found.forEach((p,n)=>show(p,n<200))}catch(e){$('msg').textContent=e.message}}
 const title=p=>p.tags.name||(p.tags.leisure=='pumptrack'?'Pumptrack':'Skateplatz')+(p.tags['addr:street']?' '+p.tags['addr:street']:'');
 function show(p,inList){
- const m=L.circleMarker([p.lat,p.lon],{radius:p.area>500?11:7,color:'#101114',fillColor:'#ffc531',fillOpacity:1}).addTo(layer).bindPopup('',{maxWidth:260,minWidth:220});
+ const m=L.circleMarker([p.lat,p.lon],{radius:8,color:'#101114',fillColor:'#f2f2ee',fillOpacity:1}).addTo(layer).bindPopup('',{maxWidth:260,minWidth:220});
  const d=document.createElement('div');d.className='hit';
  const label=()=>d.innerHTML=`<b>${esc(title(p))}</b><br><small>${p.d.toFixed(1)} km ${route?'von der Route':'entfernt'}</small>`;label();
  d.onclick=()=>{map.setView([p.lat,p.lon],16);m.openPopup()};if(inList)$('list').append(d);
  m.on('popupopen',()=>detail(p,m,label))}
 async function detail(p,m,label){
  const t=p.tags,box=document.createElement('div');
- box.innerHTML=`<b class="n">${esc(title(p))}</b><div class="pic"></div><div class="i">${[t.surface&&'Untergrund: '+esc(t.surface),p.area&&'ca. '+p.area+' m²',t.lit=='yes'&&'beleuchtet',t.fee=='yes'&&'kostet Eintritt',t.opening_hours&&esc(t.opening_hours)].filter(Boolean).join('<br>')}</div><div class="w"></div>
- <button class="main go">Route hierhin</button>${route?'<button class="via">Als Zwischenstopp</button>':''}<button class="fav">${favs.includes(p.id)?'Favorit entfernen':'Als Favorit speichern'}</button>`;
+ box.innerHTML=`<b class="n">${esc(title(p))}</b><div class="pic"></div><div class="i">${[t.surface&&'Untergrund: '+esc(t.surface),t.lit=='yes'&&'beleuchtet',t.fee=='yes'&&'kostet Eintritt',t.opening_hours&&esc(t.opening_hours)].filter(Boolean).join('<br>')}</div><div class="w"></div>
+ <button class="main go">Route hierhin</button>${route?'<button class="via">Als Zwischenstopp</button>':''}`;
  m.setPopupContent(box);const q=s=>box.querySelector(s),pos=[p.lat,p.lon];
- q('.fav').onclick=e=>{favs=favs.includes(p.id)?favs.filter(x=>x!=p.id):[...favs,p.id];try{localStorage.favs=JSON.stringify(favs)}catch(x){}e.target.textContent=favs.includes(p.id)?'Favorit entfernen':'Als Favorit speichern'};
  q('.go').onclick=()=>navigator.geolocation.getCurrentPosition(g=>{m.closePopup();getRoute([[g.coords.latitude,g.coords.longitude],pos]).catch(e=>$('msg').textContent=e.message)},()=>$('msg').textContent='Bitte erlaube den Standortzugriff.');
  if(route)q('.via').onclick=()=>{const all=[...document.querySelectorAll('#stops .row')],row=stop('Zwischenstopp',title(p),pos);all.at(-1).before(row);search()};
  if(!t.name&&!t['addr:street'])json(`https://photon.komoot.io/reverse?lang=de&lat=${p.lat}&lon=${p.lon}`).then(j=>{const a=j.features[0]?.properties;const s=a&&(a.street||a.city);if(s){t['addr:street']=a.city&&a.street?a.street+', '+a.city:s;q('.n').textContent=title(p);label()}}).catch(()=>{});
@@ -112,9 +113,5 @@ $('tabN').onclick=()=>setMode(false);$('tabR').onclick=()=>setMode(true);$('go')
 $('add').onclick=()=>$('stops').lastElementChild.before(stop('Zwischenstopp'));
 $('r').oninput=()=>$('rv').textContent=$('r').value;
 $('me').onclick=()=>navigator.geolocation.getCurrentPosition(g=>{const i=document.querySelector('#stops input');i.value='Mein Standort';i.pos=[g.coords.latitude,g.coords.longitude]},()=>$('msg').textContent='Bitte erlaube den Standortzugriff.');
-$('share').onclick=async()=>{const s={route,r:$('r').value,m:$('mode').value,f:$('type').value,s:[...document.querySelectorAll('#stops input')].map(i=>[i.value,i.pos])};
- const u=location.href.split('#')[0]+'#'+encodeURIComponent(JSON.stringify(s));try{await navigator.clipboard.writeText(u);$('msg').textContent='Link kopiert'}catch(e){location.hash=u.split('#')[1];$('msg').textContent='Kopiere den Link aus der Adresszeile.'}};
 setMode(false);
-if(location.hash)try{const s=JSON.parse(decodeURIComponent(location.hash.slice(1)));setMode(s.route);$('r').value=s.r;$('rv').textContent=s.r;$('mode').value=s.m;$('type').value=s.f;
- $('stops').replaceChildren(...s.s.map(x=>stop('Ort',x[0],x[1])));search()}catch(e){}
 </script></body></html>
