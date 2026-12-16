@@ -1,936 +1,120 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#101114">
-    <title>Skateplätze in Europa – Moi-cy</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-    <style>
-        :root { color-scheme: dark; --bg:#101114; --panel:#17191e; --line:#30333a; --text:#f4f5f7; --muted:#a1a5ad; --blue:#168cff; }
-        * { box-sizing:border-box; }
-        body { margin:0; background:var(--bg); color:var(--text); font-family:Arial,Helvetica,sans-serif; }
-        .page { max-width:1600px; margin:auto; padding:24px; }
-        header { display:flex; justify-content:space-between; align-items:flex-end; gap:20px; margin-bottom:18px; }
-        h1 { margin:0; font-size:clamp(30px,5vw,58px); letter-spacing:-.05em; text-transform:uppercase; }
-        header p { color:var(--muted); margin:8px 0 0; max-width:680px; line-height:1.5; }
-        .back { color:white; text-decoration:none; border:1px solid var(--line); padding:11px 14px; white-space:nowrap; }
-        .layout { display:grid; grid-template-columns:340px minmax(0,1fr); gap:14px; min-height:calc(100vh - 150px); }
-        aside,.map-wrap { background:var(--panel); border:1px solid var(--line); }
-        aside { padding:18px; overflow:auto; max-height:calc(100vh - 150px); }
-        .tabs { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:17px; }
-        .tab { color:var(--muted); background:#202329; border:1px solid var(--line); padding:11px 8px; cursor:pointer; font-weight:700; }
-        .tab.active { color:white; background:#123252; border-color:var(--blue); }
-        .panel[hidden] { display:none; }
-        label { display:block; font-size:12px; color:var(--muted); margin:14px 0 6px; }
-        input,select { width:100%; min-height:42px; border:1px solid var(--line); background:#101216; color:white; padding:9px 10px; font:inherit; }
-        .fields { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
-        button.primary { width:100%; margin-top:12px; min-height:44px; border:0; background:var(--blue); color:white; font-weight:800; cursor:pointer; }
-        button:disabled { opacity:.55; cursor:wait; }
-        .hint { color:var(--muted); font-size:12px; line-height:1.5; }
-        .status { padding:12px; margin:15px 0; background:#101216; border-left:3px solid var(--blue); color:#d5d8de; font-size:13px; line-height:1.5; }
-        .results { display:flex; flex-direction:column; gap:7px; margin-top:12px; }
-        .result { border:1px solid var(--line); background:#101216; padding:10px; text-align:left; color:white; cursor:pointer; }
-        .result:hover { border-color:var(--blue); }
-        .result small { display:block; color:var(--muted); margin-top:4px; }
-        .map-wrap { position:relative; min-height:500px; overflow:hidden; }
-        #map { position:absolute; inset:0; min-height:500px; background:#dbe4e9; }
-        .map-note { position:absolute; left:12px; bottom:12px; z-index:500; max-width:min(440px,calc(100% - 24px)); background:#111e; color:white; padding:9px 11px; font-size:11px; line-height:1.4; }
-        .leaflet-popup-content-wrapper,.leaflet-popup-tip { background:#17191e; color:#f4f5f7; }
-        .leaflet-popup-content { line-height:1.5; }
-        .popup-title { font-weight:800; font-size:14px; }
-        .popup-meta { color:#b8bdc6; font-size:12px; }
-        .route-info { margin-top:10px; padding:10px; border:1px solid var(--line); font-size:13px; line-height:1.5; }
-        @media(max-width:900px) { .page{padding:14px}.layout{grid-template-columns:1fr}.map-wrap,#map{min-height:60vh}.map-wrap{min-height:60vh}aside{max-height:none;order:2}.map-wrap{order:1}header{align-items:flex-start;flex-direction:column}.back{display:none} }
-    </style>
-</head>
-<body>
-<div class="page">
-    <header>
-        <div>
-            <h1>Skateplätze in Europa</h1>
-            <p>Finde Skateparks in der Nähe eines Ortes oder entlang deiner Route. Die Karte nutzt OpenStreetMap-Daten; die Abdeckung hängt davon ab, was dort eingetragen wurde.</p>
-        </div>
-        <a class="back" href="skateplaetze.html">← Zur Skateplatzliste</a>
-    </header>
-
-    <div class="layout">
-        <aside>
-            <div class="tabs" role="tablist" aria-label="Suchart">
-                <button class="tab active" id="nearTab" type="button">In der Nähe</button>
-                <button class="tab" id="routeTab" type="button">Entlang einer Route</button>
-            </div>
-
-            <section class="panel" id="nearPanel">
-                <p class="hint">Gib einen Ort ein und wähle, wie weit die Skateplätze entfernt sein dürfen. Du kannst auch direkt in die Karte hineinzoomen, um die dort eingetragenen Plätze zu sehen.</p>
-                <label for="placeInput">Ort</label>
-                <input id="placeInput" type="search" placeholder="z. B. Berlin" autocomplete="off">
-                <div id="placeChoices" class="results" aria-live="polite"></div>
-                <div class="fields">
-                    <div><label for="nearRadius">Umkreis</label><select id="nearRadius"><option value="2">2 km</option><option value="5" selected>5 km</option><option value="10">10 km</option><option value="25">25 km</option><option value="50">50 km</option></select></div>
-                    <div><label for="parkFilter">Platzgröße</label><select id="parkFilter"><option value="all">Alle Größen</option><option value="known">Größe angegeben</option></select></div>
-                </div>
-                <button class="primary" id="nearSearch" type="button">Skateplätze suchen</button>
-            </section>
-
-            <section class="panel" id="routePanel" hidden>
-                <p class="hint">Suche eine Route zwischen zwei Orten. Danach werden Skateplätze in deinem gewählten Abstand zur Route gesucht.</p>
-                <label for="fromInput">Start</label>
-                <input id="fromInput" type="search" placeholder="z. B. Berlin" autocomplete="off">
-                <div id="fromChoices" class="results" aria-live="polite"></div>
-                <label for="toInput">Ziel</label>
-                <input id="toInput" type="search" placeholder="z. B. Barcelona" autocomplete="off">
-                <div id="toChoices" class="results" aria-live="polite"></div>
-                <div class="fields">
-                    <div><label for="routeRadius">Abstand zur Route</label><select id="routeRadius"><option value="2">2 km</option><option value="5" selected>5 km</option><option value="10">10 km</option><option value="25">25 km</option></select></div>
-                    <div><label for="routeProfile">Route</label><select id="routeProfile"><option value="car">Auto</option><option value="bike">Fahrrad</option><option value="foot">Zu Fuß</option></select></div>
-                </div>
-                <button class="primary" id="routeSearch" type="button">Route und Skateplätze suchen</button>
-                <div id="routeInfo" class="route-info" hidden></div>
-            </section>
-
-            <div id="status" class="status" role="status" aria-live="polite">Wähle eine Suche aus. Du kannst die Karte auch verschieben und vergrößern.</div>
-            <div id="loadTimer" class="hint" hidden aria-live="polite"></div>
-            <div id="results" class="results" aria-live="polite"></div>
-            <p class="hint">Kartendaten: © OpenStreetMap-Mitwirkende. Die Skateplätze werden aus OpenStreetMap abgerufen und sind möglicherweise nicht vollständig.</p>
-        </aside>
-
-        <div class="map-wrap">
-            <div id="map" aria-label="Karte von Europa mit Skateplätzen"></div>
-            <div class="map-note">Punkte zeigen Skateplätze. Größere Kreise stehen für Plätze, deren Fläche in den Kartendaten angegeben ist.</div>
-        </div>
-    </div>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101114"><title>Skateplätze in Europa – Moi-cy</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#101114;--s:#1b1d22;--t:#f2f2ee;--m:#a2a5ad;--a:#ffc531}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;background:var(--bg);color:var(--t);font:15px/1.45 system-ui,sans-serif}
+aside{width:370px;overflow:auto;padding:16px}#map{flex:1}
+.dark .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.9)}
+h1{font:800 28px/1.1 "Arial Narrow",system-ui;margin:8px 0}a{color:var(--a)}
+input,select,button{font:inherit;color:var(--t);background:var(--s);border:1px solid #383b43;border-radius:8px;padding:9px;width:100%;margin:4px 0}
+button{cursor:pointer}.main{background:var(--a);color:#101114;font-weight:700}
+.row{display:flex;gap:6px}.row>button.x{width:44px}[hidden]{display:none!important}
+.hit{border-bottom:1px solid #33363d;padding:10px 0;cursor:pointer}small{color:var(--m)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--s);color:var(--t)}.leaflet-popup-content img{width:100%;border-radius:6px}
+@media(max-width:700px){body{flex-direction:column-reverse}aside{width:100%;height:50%}}
+</style></head><body>
+<aside>
+<a href="skateplaetze.html">Zur Skateplatzliste</a><h1>Skateplätze in Europa</h1>
+<div class="row"><button id="tabN">In der Nähe</button><button id="tabR">Entlang einer Route</button></div>
+<div id="stops"></div>
+<div id="routeUi" hidden><button id="add">Zwischenstopp hinzufügen</button>
+<select id="mode"><option value="car">Auto</option><option value="bike">Fahrrad</option><option value="foot">Zu Fuß</option></select></div>
+<button id="me">Meinen Standort als Start</button>
+<label>Umkreis / Abstand zur Route: <b id="rv">5</b> km<input id="r" type="range" min="1" max="50" value="5"></label>
+<select id="type"><option value="">Alle Arten</option><option value="skate">Skatepark</option><option value="pump">Pumptrack</option><option value="indoor">Halle</option><option value="lit">Beleuchtet</option><option value="fav">Meine Favoriten</option></select>
+<button class="main" id="go">Skateplätze suchen</button>
+<button id="share">Link zur Suche kopieren</button><button id="live" hidden>Live-Navigation starten</button>
+<div id="msg" role="status"></div><div id="nav"></div><div id="list"></div>
+<p><small>Daten: © OpenStreetMap-Mitwirkende, möglicherweise unvollständig.</small></p>
+</aside><div id="map" class="dark"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-(() => {
-    "use strict";
-
-    const map = L.map("map", { preferCanvas: true }).setView([50.8, 10.5], 4);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>'
-    }).addTo(map);
-
-    const parkLayer = L.layerGroup().addTo(map);
-    const searchLayer = L.layerGroup().addTo(map);
-    const routeLayer = L.layerGroup().addTo(map);
-    const byId = new Map();
-
-    let activeTab = "near";
-    let nearPoint = null;
-    let fromPoint = null;
-    let toPoint = null;
-    let routeCoordinates = null;
-    let requestNumber = 0;
-    let viewTimer = null;
-    let lastViewKey = "";
-
-    const $ = id => document.getElementById(id);
-    const status = message => { $("status").textContent = message; };
-
-    let loadStartedAt = null;
-    let loadTimerInterval = null;
-
-    function startLoadTimer() {
-        loadStartedAt = performance.now();
-        $("loadTimer").hidden = false;
-        $("loadTimer").textContent = "Ladezeit: 0,0 s";
-        clearInterval(loadTimerInterval);
-
-        loadTimerInterval = setInterval(() => {
-            if (loadStartedAt !== null) {
-                const seconds = ((performance.now() - loadStartedAt) / 1000)
-                    .toFixed(1)
-                    .replace(".", ",");
-
-                $("loadTimer").textContent = `Ladezeit: ${seconds} s`;
-            }
-        }, 100);
-    }
-
-    function stopLoadTimer() {
-        if (loadStartedAt === null) return;
-
-        const seconds = ((performance.now() - loadStartedAt) / 1000)
-            .toFixed(1)
-            .replace(".", ",");
-
-        clearInterval(loadTimerInterval);
-        loadTimerInterval = null;
-        loadStartedAt = null;
-
-        $("loadTimer").textContent = `Letzter Ladevorgang: ${seconds} s`;
-    }
-
-    const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        "\"": "&quot;",
-        "'": "&#39;"
-    }[ch]));
-
-    function setBusy(button, busy, text) {
-        if (busy) {
-            if (!button.disabled) button.dataset.oldText = button.textContent;
-            button.disabled = true;
-            button.textContent = text;
-        } else {
-            button.disabled = false;
-            if (button.dataset.oldText) {
-                button.textContent = button.dataset.oldText;
-                delete button.dataset.oldText;
-            }
-        }
-    }
-
-    function tagsOf(element) {
-        return element.tags || {};
-    }
-
-    function elementPoint(element) {
-        if (Number.isFinite(element.lat) && Number.isFinite(element.lon)) {
-            return [element.lat, element.lon];
-        }
-
-        if (
-            element.center &&
-            Number.isFinite(element.center.lat) &&
-            Number.isFinite(element.center.lon)
-        ) {
-            return [element.center.lat, element.center.lon];
-        }
-
-        return null;
-    }
-
-    function parkName(tags) {
-        return tags.name || tags["name:en"] || tags["name:de"] || "Skateplatz ohne Namen";
-    }
-
-    function areaSquareMetres(tags) {
-        const raw = tags.area || tags["leisure:area"] || tags["skatepark:area"];
-        if (!raw) return null;
-
-        const match = String(raw).replace(",", ".").match(/[\d.]+/);
-        if (!match) return null;
-
-        const value = Number(match[0]);
-        if (!Number.isFinite(value) || value <= 0) return null;
-
-        if (/km\s*2|km²/i.test(raw)) return value * 1000000;
-        if (/ha/i.test(raw)) return value * 10000;
-
-        return value;
-    }
-
-    function sizeLabel(area) {
-        if (!area) return "Fläche nicht angegeben";
-
-        return `ca. ${
-            area >= 10000
-                ? (area / 10000).toFixed(1) + " ha"
-                : Math.round(area) + " m²"
-        }`;
-    }
-
-    function popupContent(tags, area) {
-        const name = escapeHtml(parkName(tags));
-        const size = escapeHtml(sizeLabel(area));
-        const surface = tags.surface ? `<br>Belag: ${escapeHtml(tags.surface)}` : "";
-        const access = tags.access ? `<br>Zugang: ${escapeHtml(tags.access)}` : "";
-
-        return `
-            <div class="popup-title">${name}</div>
-            <div class="popup-meta">
-                ${size}${surface}${access}<br>
-                <a target="_blank" rel="noopener"
-                   href="https://www.openstreetmap.org/${tags._osmType}/${tags._osmId}">
-                    In OpenStreetMap ansehen
-                </a>
-            </div>
-        `;
-    }
-
-    function drawPark(element) {
-        const point = elementPoint(element);
-        if (!point) return null;
-
-        const tags = {
-            ...tagsOf(element),
-            _osmType: element.type,
-            _osmId: element.id
-        };
-
-        const area = areaSquareMetres(tags);
-        const radius = area
-            ? Math.max(6, Math.min(42, Math.sqrt(area / Math.PI)))
-            : 7;
-
-        const marker = L.circleMarker(point, {
-            radius,
-            color: "#073b68",
-            weight: 1.5,
-            fillColor: area ? "#168cff" : "#ffce45",
-            fillOpacity: 0.88
-        }).bindPopup(popupContent(tags, area));
-
-        marker._parkInfo = {
-            name: parkName(tags),
-            area,
-            point,
-            tags
-        };
-
-        marker.addTo(parkLayer);
-        byId.set(`${element.type}/${element.id}`, marker);
-
-        return marker;
-    }
-
-    function showResults(markers, emptyText) {
-        const container = $("results");
-        container.replaceChildren();
-
-        if (!markers.length) {
-            const note = document.createElement("div");
-            note.className = "hint";
-            note.textContent = emptyText;
-            container.append(note);
-            return;
-        }
-
-        markers.sort((a, b) => a._distance - b._distance);
-
-        for (const marker of markers.slice(0, 100)) {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = "result";
-
-            const name = document.createElement("span");
-            name.textContent = marker._parkInfo.name;
-
-            const small = document.createElement("small");
-            small.textContent =
-                `${marker._distance.toFixed(1)} km entfernt · ${sizeLabel(marker._parkInfo.area)}`;
-
-            button.append(name, small);
-
-            button.addEventListener("click", () => {
-                map.setView(marker._parkInfo.point, Math.max(map.getZoom(), 14));
-                marker.openPopup();
-            });
-
-            container.append(button);
-        }
-
-        if (markers.length > 100) {
-            const note = document.createElement("div");
-            note.className = "hint";
-            note.textContent =
-                `Es gibt ${markers.length} Treffer. In der Liste werden die 100 nächstgelegenen angezeigt.`;
-            container.append(note);
-        }
-    }
-
-    function haversine(a, b) {
-        const rad = value => value * Math.PI / 180;
-        const dLat = rad(b[0] - a[0]);
-        const dLon = rad(b[1] - a[1]);
-
-        const value =
-            Math.sin(dLat / 2) ** 2 +
-            Math.cos(rad(a[0])) *
-            Math.cos(rad(b[0])) *
-            Math.sin(dLon / 2) ** 2;
-
-        return 6371 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
-    }
-
-    function closestDistanceToRoute(point, line) {
-        let best = Infinity;
-        const latScale = 111.32;
-
-        for (let i = 1; i < line.length; i++) {
-            const lat0 = (line[i - 1][1] + line[i][1] + point[1]) / 3;
-            const xScale = latScale * Math.cos(lat0 * Math.PI / 180);
-
-            const ax = (line[i - 1][0] - point[0]) * xScale;
-            const ay = (line[i - 1][1] - point[1]) * latScale;
-            const bx = (line[i][0] - point[0]) * xScale;
-            const by = (line[i][1] - point[1]) * latScale;
-
-            const dx = bx - ax;
-            const dy = by - ay;
-            const length2 = dx * dx + dy * dy;
-
-            const t = length2
-                ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / length2))
-                : 0;
-
-            best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
-        }
-
-        return best;
-    }
-
-    async function readJsonResponse(response, serviceName) {
-        const body = await response.text();
-
-        const preview = body
-            .replace(/<script[\s\S]*?<\/script>/gi, " ")
-            .replace(/<style[\s\S]*?<\/style>/gi, " ")
-            .replace(/<[^>]*>/g, " ")
-            .replace(/&nbsp;/gi, " ")
-            .replace(/&lt;/gi, "<")
-            .replace(/&gt;/gi, ">")
-            .replace(/&amp;/gi, "&")
-            .replace(/\s+/g, " ")
-            .trim()
-            .slice(0, 300);
-
-        if (!response.ok) {
-            throw new Error(
-                `${serviceName}: HTTP ${response.status}. ${preview || "Keine Fehlerdetails erhalten."}`
-            );
-        }
-
-        try {
-            return JSON.parse(body);
-        } catch {
-            throw new Error(
-                `${serviceName} hat keine JSON-Daten zurückgegeben. Antwort: ${preview || "(leer)"}`
-            );
-        }
-    }
-
-    async function geocode(query) {
-        const url = new URL("https://photon.komoot.io/api/");
-        url.searchParams.set("q", query);
-        url.searchParams.set("limit", "5");
-        url.searchParams.set("lang", "de");
-
-        const response = await fetch(url);
-        const data = await readJsonResponse(response, "Ortssuche");
-
-        return (data.features || []).map(feature => {
-            const [lon, lat] = feature.geometry.coordinates;
-            const p = feature.properties || {};
-
-            const name = [p.name, p.city, p.state, p.country]
-                .filter((value, i, all) => value && all.indexOf(value) === i)
-                .join(", ");
-
-            return {
-                point: [lat, lon],
-                name: name || query
-            };
-        });
-    }
-
-    function addGeocodeChoices(inputId, choicesId, setter) {
-        const input = $(inputId);
-        const choices = $(choicesId);
-
-        let timer = null;
-        let sequence = 0;
-
-        input.addEventListener("input", () => {
-            clearTimeout(timer);
-
-            const text = input.value.trim();
-            choices.replaceChildren();
-            setter(null);
-
-            const current = ++sequence;
-            if (text.length < 2) return;
-
-            timer = setTimeout(async () => {
-                try {
-                    const hits = await geocode(text);
-                    if (current !== sequence) return;
-
-                    for (const hit of hits) {
-                        const button = document.createElement("button");
-                        button.type = "button";
-                        button.className = "result";
-                        button.textContent = hit.name;
-
-                        button.addEventListener("click", () => {
-                            input.value = hit.name;
-                            setter(hit);
-                            choices.replaceChildren();
-
-                            if (activeTab === "near" && inputId === "placeInput") {
-                                map.setView(hit.point, 11);
-                            }
-                        });
-
-                        choices.append(button);
-                    }
-                } catch (error) {
-                    if (current === sequence) status(error.message);
-                }
-            }, 500);
-        });
-    }
-
-    async function overpass(query) {
-        const endpoints = [
-            "https://overpass-api.de/api/interpreter",
-            "https://overpass.kumi.systems/api/interpreter"
-        ];
-
-        const errors = [];
-
-        for (const endpoint of endpoints) {
-            try {
-                const response = await fetch(endpoint, {
-                    method: "POST",
-                    body: query
-                });
-
-                return await readJsonResponse(
-                    response,
-                    `OpenStreetMap-Suche (${endpoint})`
-                );
-            } catch (error) {
-                errors.push(error.message);
-            }
-        }
-
-        throw new Error(
-            `Beide OpenStreetMap-Dienste sind fehlgeschlagen. ${errors.join(" | ")}`
-        );
-    }
-
-    function overpassClause(aroundExpression) {
-        return `
-            nwr[~"^(leisure|amenity)$"~"^skate_?park$"](${aroundExpression});
-            nwr["sport"~"^skateboard(ing)?$"](${aroundExpression});
-            nwr["skatepark"="yes"](${aroundExpression});
-        `;
-    }
-
-    async function loadAround(point, radiusKm) {
-        const radiusM = Math.round(radiusKm * 1000);
-        const around = `around:${radiusM},${point[0]},${point[1]}`;
-
-        const query =
-            `[out:json][timeout:35];(${overpassClause(around)});out center tags;`;
-
-        const data = await overpass(query);
-        return data.elements || [];
-    }
-
-    async function loadMapView() {
-        if (activeTab === "route" || nearPoint || routeCoordinates) {
-            return;
-        }
-
-        if (map.getZoom() < 7) {
-            status("Zoome näher heran, um Skateplätze in diesem Kartenausschnitt zu laden.");
-            return;
-        }
-
-        const bounds = map.getBounds();
-        const south = bounds.getSouth().toFixed(3);
-        const west = bounds.getWest().toFixed(3);
-        const north = bounds.getNorth().toFixed(3);
-        const east = bounds.getEast().toFixed(3);
-        const key = `${south},${west},${north},${east}`;
-
-        if (key === lastViewKey) return;
-        lastViewKey = key;
-
-        const box = `${south},${west},${north},${east}`;
-        const query =
-            `[out:json][timeout:35];(${overpassClause(box)});out center tags;`;
-
-        try {
-            const data = await overpass(query);
-
-            if (activeTab === "route" || nearPoint || routeCoordinates) {
-                return;
-            }
-
-            const added = dedupeAndDraw(data.elements || []);
-
-            if (added.length) {
-                status(
-                    `${added.length} Skateplätze im sichtbaren Kartenausschnitt geladen. Verschiebe oder vergrößere die Karte für weitere Plätze.`
-                );
-            }
-        } catch (error) {
-            lastViewKey = "";
-
-            if (activeTab === "near" && !nearPoint && !routeCoordinates) {
-                status(`Kartenausschnitt konnte nicht geladen werden: ${error.message}`);
-            }
-        }
-    }
-
-    function dedupeAndDraw(elements) {
-        const found = [];
-        const seen = new Set();
-
-        for (const element of elements) {
-            const key = `${element.type}/${element.id}`;
-            if (seen.has(key)) continue;
-            seen.add(key);
-
-            const marker = byId.get(key) || drawPark(element);
-            if (marker) found.push(marker);
-        }
-
-        return found;
-    }
-
-    async function runNearbySearch() {
-        const button = $("nearSearch");
-
-        if (button.disabled) return;
-
-        if (!nearPoint && !$("placeInput").value.trim()) {
-            status("Gib bitte zuerst einen Ort ein.");
-            $("placeInput").focus();
-            return;
-        }
-
-        const thisRequest = ++requestNumber;
-
-        setBusy(
-            button,
-            true,
-            nearPoint ? "Suche Skateplätze …" : "Suche den Ort …"
-        );
-
-        startLoadTimer();
-
-        try {
-            if (!nearPoint) {
-                const hits = await geocode($("placeInput").value.trim());
-
-                if (!hits.length) {
-                    throw new Error("Der Ort wurde nicht gefunden. Prüfe bitte die Schreibweise.");
-                }
-
-                nearPoint = hits[0];
-                $("placeInput").value = nearPoint.name;
-                $("placeChoices").replaceChildren();
-            }
-
-            status("Suche in OpenStreetMap nach Skateplätzen im gewählten Umkreis …");
-
-            parkLayer.clearLayers();
-            byId.clear();
-            searchLayer.clearLayers();
-
-            const radiusKm = Number($("nearRadius").value);
-
-            L.circle(nearPoint.point, {
-                radius: radiusKm * 1000,
-                color: "#168cff",
-                weight: 2,
-                fillOpacity: 0.08
-            }).addTo(searchLayer);
-
-            map.setView(
-                nearPoint.point,
-                radiusKm > 20 ? 9 : radiusKm > 8 ? 10 : 12
-            );
-
-            const elements = await loadAround(nearPoint.point, radiusKm);
-
-            if (thisRequest !== requestNumber) return;
-
-            const withinRadius = elements.filter(element => {
-                const point = elementPoint(element);
-                return point && haversine(nearPoint.point, point) <= radiusKm;
-            });
-
-            const markers = dedupeAndDraw(withinRadius);
-
-            for (const marker of markers) {
-                marker._distance = haversine(
-                    nearPoint.point,
-                    marker._parkInfo.point
-                );
-            }
-
-            const visible = markers.filter(
-                marker =>
-                    marker._distance <= radiusKm &&
-                    (
-                        $("parkFilter").value === "all" ||
-                        marker._parkInfo.area
-                    )
-            );
-
-            showResults(
-                visible,
-                "In diesem Umkreis wurden keine passenden Skateplätze in OpenStreetMap gefunden."
-            );
-
-            status(
-                `${visible.length} Skateplätze im Umkreis von ${radiusKm} km um ${nearPoint.name} gefunden. Die Einträge können unvollständig sein.`
-            );
-        } catch (error) {
-            if (thisRequest === requestNumber) {
-                status(error.message || "Die Suche ist fehlgeschlagen. Bitte versuche es erneut.");
-            }
-        } finally {
-            stopLoadTimer();
-
-            if (thisRequest === requestNumber) {
-                setBusy(button, false);
-            }
-        }
-    }
-
-    function routeSamples(latlngs, stepKm) {
-        const samples = [latlngs[0]];
-        let distanceSinceSample = 0;
-
-        for (let i = 1; i < latlngs.length; i++) {
-            const start = latlngs[i - 1];
-            const end = latlngs[i];
-
-            const segment = haversine(
-                [start[1], start[0]],
-                [end[1], end[0]]
-            );
-
-            distanceSinceSample += segment;
-
-            if (distanceSinceSample >= stepKm) {
-                samples.push(end);
-                distanceSinceSample = 0;
-            }
-        }
-
-        const last = latlngs[latlngs.length - 1];
-
-        if (samples[samples.length - 1] !== last) {
-            samples.push(last);
-        }
-
-        return samples;
-    }
-
-    async function loadAlongRoute(latlngs, radiusKm) {
-        const totalKm = latlngs.slice(1).reduce(
-            (sum, point, i) =>
-                sum + haversine(
-                    [latlngs[i][1], latlngs[i][0]],
-                    [point[1], point[0]]
-                ),
-            0
-        );
-
-        const stepKm = Math.max(2.5, totalKm / 800);
-        const samples = routeSamples(latlngs, stepKm);
-        const routeLine = samples
-            .map(point => `${point[1]},${point[0]}`)
-            .join(",");
-
-        const clauses = overpassClause(
-            `around:${Math.round(radiusKm * 1000)},${routeLine}`
-        );
-
-        const query = `[out:json][timeout:90];(${clauses});out center tags;`;
-        const data = await overpass(query);
-
-        return data.elements || [];
-    }
-
-    async function runRouteSearch() {
-        const button = $("routeSearch");
-
-        if (!fromPoint || !toPoint) {
-            status("Wähle bitte Start und Ziel aus den Suchvorschlägen aus.");
-            return;
-        }
-
-        const thisRequest = ++requestNumber;
-
-        setBusy(button, true, "Route wird berechnet …");
-        startLoadTimer();
-
-        status("Berechne die Route und suche anschließend Skateplätze entlang des Weges …");
-
-        parkLayer.clearLayers();
-        byId.clear();
-        searchLayer.clearLayers();
-        routeLayer.clearLayers();
-        $("routeInfo").hidden = true;
-
-        const profile = $("routeProfile").value;
-
-        const routeUrl =
-            `https://routing.openstreetmap.de/routed-${profile}/route/v1/driving/` +
-            `${fromPoint.point[1]},${fromPoint.point[0]};` +
-            `${toPoint.point[1]},${toPoint.point[0]}` +
-            `?overview=full&geometries=geojson&steps=false`;
-
-        try {
-            const response = await fetch(routeUrl);
-            const data = await readJsonResponse(response, "Routenplaner");
-
-            if (!data.routes || !data.routes.length) {
-                throw new Error("Für diese Orte wurde keine Route gefunden.");
-            }
-
-            if (thisRequest !== requestNumber) return;
-
-            const route = data.routes[0];
-
-            routeCoordinates = route.geometry.coordinates.map(
-                ([lon, lat]) => [lat, lon]
-            );
-
-            L.polyline(routeCoordinates, {
-                color: "#168cff",
-                weight: 5,
-                opacity: 0.9
-            }).addTo(routeLayer);
-
-            L.marker(fromPoint.point)
-                .bindPopup(`<b>Start:</b> ${escapeHtml(fromPoint.name)}`)
-                .addTo(routeLayer);
-
-            L.marker(toPoint.point)
-                .bindPopup(`<b>Ziel:</b> ${escapeHtml(toPoint.name)}`)
-                .addTo(routeLayer);
-
-            map.fitBounds(
-                L.polyline(routeCoordinates).getBounds(),
-                { padding: [30, 30] }
-            );
-
-            const radiusKm = Number($("routeRadius").value);
-
-            L.polyline(routeCoordinates, {
-                color: "#168cff",
-                weight: Math.min(40, radiusKm * 3),
-                opacity: 0.12,
-                lineCap: "round"
-            }).addTo(searchLayer);
-
-            setBusy(button, true, "Skateplätze entlang der Route …");
-
-            const routeLineForSearch = routeCoordinates.map(
-                ([lat, lon]) => [lon, lat]
-            );
-
-            const elements = await loadAlongRoute(
-                routeLineForSearch,
-                radiusKm
-            );
-
-            if (thisRequest !== requestNumber) return;
-
-            const markers = dedupeAndDraw(elements);
-
-            for (const marker of markers) {
-                marker._distance = closestDistanceToRoute(
-                    [marker._parkInfo.point[1], marker._parkInfo.point[0]],
-                    routeLineForSearch
-                );
-            }
-
-            const visible = markers.filter(
-                marker =>
-                    marker._distance <= radiusKm &&
-                    (
-                        $("parkFilter").value === "all" ||
-                        marker._parkInfo.area
-                    )
-            );
-
-            showResults(
-                visible,
-                "Entlang dieser Route wurden im gewählten Abstand keine Skateplätze in OpenStreetMap gefunden."
-            );
-
-            const info = $("routeInfo");
-            info.hidden = false;
-            info.textContent =
-                `Route: ${(route.distance / 1000).toFixed(0)} km · ` +
-                `ungefähr ${(route.duration / 3600).toFixed(1)} Stunden · ` +
-                `Suchabstand: ${radiusKm} km`;
-
-            status(
-                `${visible.length} Skateplätze innerhalb von ${radiusKm} km der Route gefunden. Die Einträge können unvollständig sein.`
-            );
-        } catch (error) {
-            if (thisRequest === requestNumber) {
-                status(error.message || "Die Routensuche ist fehlgeschlagen.");
-            }
-        } finally {
-            stopLoadTimer();
-
-            if (thisRequest === requestNumber) {
-                setBusy(button, false);
-            }
-        }
-    }
-
-    function switchTab(tab) {
-        activeTab = tab;
-        $("nearTab").classList.toggle("active", tab === "near");
-        $("routeTab").classList.toggle("active", tab === "route");
-        $("nearPanel").hidden = tab !== "near";
-        $("routePanel").hidden = tab !== "route";
-        $("results").replaceChildren();
-
-        status(
-            tab === "near"
-                ? "Suche Skateplätze in der Nähe eines Ortes."
-                : "Suche eine Route und Skateplätze entlang des Weges."
-        );
-
-        setTimeout(() => map.invalidateSize(), 50);
-    }
-
-    addGeocodeChoices(
-        "placeInput",
-        "placeChoices",
-        value => { nearPoint = value; }
-    );
-
-    addGeocodeChoices(
-        "fromInput",
-        "fromChoices",
-        value => { fromPoint = value; }
-    );
-
-    addGeocodeChoices(
-        "toInput",
-        "toChoices",
-        value => { toPoint = value; }
-    );
-
-    $("nearTab").addEventListener("click", () => switchTab("near"));
-    $("routeTab").addEventListener("click", () => switchTab("route"));
-    $("nearSearch").addEventListener("click", runNearbySearch);
-    $("routeSearch").addEventListener("click", runRouteSearch);
-
-    map.on("moveend", () => {
-        clearTimeout(viewTimer);
-        viewTimer = setTimeout(loadMapView, 700);
-    });
-
-    $("parkFilter").addEventListener("change", () => {
-        if (activeTab === "near" && nearPoint) {
-            runNearbySearch();
-        } else if (activeTab === "route" && routeCoordinates) {
-            runRouteSearch();
-        }
-    });
-})();
-</script>
-</body>
-</html>
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const map=L.map('map').setView([50,10],5),layer=L.layerGroup().addTo(map),routeLayer=L.layerGroup().addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+let route=false,line=null,steps=[],watch=null,me,favs=[];
+try{favs=JSON.parse(localStorage.favs||'[]')}catch(e){}
+const json=async u=>{const r=await fetch(u);if(!r.ok)throw Error('Dienst nicht erreichbar ('+r.status+')');return r.json()};
+const km=(a,b)=>map.distance(a,b)/1000;
+function stop(label,val='',pos){
+ const d=document.createElement('div');d.className='row';
+ d.innerHTML='<input list="l'+(stop.n=(stop.n||0)+1)+'"><datalist id="l'+stop.n+'"></datalist><button class="x" aria-label="Entfernen">✕</button>';
+ const i=d.querySelector('input');i.placeholder=label;i.value=val;i.pos=pos;let t;
+ i.oninput=()=>{const hit=(i.hits||{})[i.value];i.pos=hit;if(hit)return;clearTimeout(t);t=setTimeout(async()=>{if(i.value.length<3)return;try{
+  const j=await json('https://photon.komoot.io/api/?lang=de&limit=5&q='+encodeURIComponent(i.value));i.hits={};
+  d.querySelector('datalist').innerHTML=j.features.map(f=>{const p=f.properties,n=[p.name,p.street,p.city,p.country].filter(Boolean).join(', ');i.hits[n]=[f.geometry.coordinates[1],f.geometry.coordinates[0]];return '<option value="'+esc(n)+'">'}).join('')}catch(e){}},400)};
+ d.querySelector('.x').onclick=()=>d.remove();return d}
+function setMode(r){route=r;$('routeUi').hidden=!r;$('stops').replaceChildren(stop(r?'Start':'Ort'));if(r)$('stops').append(stop('Ziel'));
+ document.querySelectorAll('#stops .x').forEach(b=>b.hidden=true);$('tabN').className=r?'':'main';$('tabR').className=r?'main':''}
+async function locate(i){if(i.pos)return i.pos;const j=await json('https://photon.komoot.io/api/?lang=de&limit=1&q='+encodeURIComponent(i.value));
+ if(!j.features[0])throw Error('Ort nicht gefunden: '+i.value);const c=j.features[0].geometry.coordinates;return i.pos=[c[1],c[0]]}
+async function getRoute(pts){const m=$('mode').value;
+ const j=await json(`https://routing.openstreetmap.de/routed-${m}/route/v1/driving/${pts.map(p=>p[1]+','+p[0]).join(';')}?overview=full&geometries=geojson&steps=true`);
+ const r=j.routes[0];line=r.geometry.coordinates.map(c=>[c[1],c[0]]);steps=r.legs.flatMap(l=>l.steps);
+ routeLayer.clearLayers();L.polyline(line,{color:'#ffc531',weight:5}).addTo(routeLayer);map.fitBounds(line);$('live').hidden=false;
+ $('nav').innerHTML=`<p><b>${(r.distance/1000).toFixed(1)} km, ${Math.round(r.duration/60)} min</b></p><details><summary>Abbiegehinweise</summary><ol>${steps.map(s=>'<li>'+esc(text(s))+' <small>'+Math.round(s.distance)+' m</small></li>').join('')}</ol></details>`}
+function text(s){const m=s.maneuver,d={left:'Links abbiegen',right:'Rechts abbiegen','slight left':'Leicht links','slight right':'Leicht rechts','sharp left':'Scharf links','sharp right':'Scharf rechts',straight:'Geradeaus',uturn:'Wenden'};
+ const a=m.type=='depart'?'Losfahren':m.type=='arrive'?'Ziel oder Zwischenstopp erreicht':/roundabout|rotary/.test(m.type)?'Kreisverkehr, Ausfahrt '+(m.exit||''):d[m.modifier]||'Weiter';return a+(s.name?' auf '+s.name:'')}
+// Abstand (km) Punkt zu Linie, ebene Näherung
+function toLine(p,l){const k=Math.cos(p[0]*Math.PI/180);let best=1e9;for(let i=1;i<l.length;i++){
+ const ax=(l[i-1][1]-p[1])*k,ay=l[i-1][0]-p[0],dx=(l[i][1]-l[i-1][1])*k,dy=l[i][0]-l[i-1][0];
+ const t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1)));best=Math.min(best,Math.hypot(ax+t*dx,ay+t*dy))}return best*111.2}
+async function load(pts,rad){
+ const step=Math.max(1,Math.floor(pts.length/100)),s=pts.filter((_,i)=>i%step==0||i==pts.length-1).map(p=>p.map(x=>x.toFixed(4)));
+ const a=`(around:${rad*1000},${s.join(',')})`,q=`[out:json][timeout:60];(nwr[sport~skateboard]${a};nwr[leisure=pumptrack]${a};);out center tags;`;
+ const key='sk:'+q;let old;
+ try{old=JSON.parse(localStorage[key]||'null')}catch(e){}
+ if(old&&Date.now()-old.time<6048e5)return old.d;
+ // zwei Server gleichzeitig fragen, die schnellere Antwort zählt
+ let j;try{j=await Promise.any(['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'].map(async u=>{const r=await json(u+'?data='+encodeURIComponent(q));if(r.remark)throw Error(r.remark);return r}))}
+ catch(e){if(old)return old.d;throw Error('Die Kartenserver sind gerade überlastet. Versuch es gleich noch einmal.')}
+ const d=j.elements.map(e=>({id:e.type+e.id,lat:e.lat??e.center.lat,lon:e.lon??e.center.lon,tags:e.tags||{}}));
+ try{localStorage[key]=JSON.stringify({time:Date.now(),d})}catch(e){}
+ return d}
+const match=(p,f)=>{const t=p.tags;return !f||(f=='fav'?favs.includes(p.id):f=='pump'?t.leisure=='pumptrack':f=='indoor'?t.indoor=='yes'||!!t.building:f=='lit'?t.lit=='yes':t.leisure!='pumptrack')};
+async function search(){
+ try{$('msg').textContent='Suche läuft …';$('nav').innerHTML='';$('list').innerHTML='';layer.clearLayers();routeLayer.clearLayers();$('live').hidden=true;line=null;
+ const pts=[];for(const i of document.querySelectorAll('#stops input'))if(i.value)pts.push(await locate(i));
+ if(pts.length<(route?2:1))throw Error(route?'Gib Start und Ziel ein.':'Gib einen Ort ein.');
+ const rad=+$('r').value;
+ if(route)await getRoute(pts);else{const c=L.circle(pts[0],{radius:rad*1000,color:'#ffc531',fillOpacity:.05}).addTo(routeLayer);map.fitBounds(c.getBounds())}
+ const all=await load(route?line:[pts[0]],rad);
+ const found=all.filter(p=>match(p,$('type').value)).map(p=>({...p,d:route?toLine([p.lat,p.lon],line):km(pts[0],[p.lat,p.lon])})).filter(p=>p.d<=rad).sort((a,b)=>a.d-b.d);
+ $('msg').textContent=found.length?found.length+' Plätze gefunden':'Keine Plätze gefunden. Vergrößere den Umkreis.';
+ found.forEach((p,n)=>show(p,n<200))}catch(e){$('msg').textContent=e.message}}
+const title=p=>p.tags.name||(p.tags.leisure=='pumptrack'?'Pumptrack':'Skateplatz')+(p.tags['addr:street']?' '+p.tags['addr:street']:'');
+function show(p,inList){
+ const m=L.circleMarker([p.lat,p.lon],{radius:p.area>500?11:7,color:'#101114',fillColor:'#ffc531',fillOpacity:1}).addTo(layer).bindPopup('',{maxWidth:260,minWidth:220});
+ const d=document.createElement('div');d.className='hit';
+ const label=()=>d.innerHTML=`<b>${esc(title(p))}</b><br><small>${p.d.toFixed(1)} km ${route?'von der Route':'entfernt'}</small>`;label();
+ d.onclick=()=>{map.setView([p.lat,p.lon],16);m.openPopup()};if(inList)$('list').append(d);
+ m.on('popupopen',()=>detail(p,m,label))}
+async function detail(p,m,label){
+ const t=p.tags,box=document.createElement('div');
+ box.innerHTML=`<b class="n">${esc(title(p))}</b><div class="pic"></div><div class="i">${[t.surface&&'Untergrund: '+esc(t.surface),p.area&&'ca. '+p.area+' m²',t.lit=='yes'&&'beleuchtet',t.fee=='yes'&&'kostet Eintritt',t.opening_hours&&esc(t.opening_hours)].filter(Boolean).join('<br>')}</div><div class="w"></div>
+ <button class="main go">Route hierhin</button>${route?'<button class="via">Als Zwischenstopp</button>':''}<button class="fav">${favs.includes(p.id)?'Favorit entfernen':'Als Favorit speichern'}</button>`;
+ m.setPopupContent(box);const q=s=>box.querySelector(s),pos=[p.lat,p.lon];
+ q('.fav').onclick=e=>{favs=favs.includes(p.id)?favs.filter(x=>x!=p.id):[...favs,p.id];try{localStorage.favs=JSON.stringify(favs)}catch(x){}e.target.textContent=favs.includes(p.id)?'Favorit entfernen':'Als Favorit speichern'};
+ q('.go').onclick=()=>navigator.geolocation.getCurrentPosition(g=>{m.closePopup();getRoute([[g.coords.latitude,g.coords.longitude],pos]).catch(e=>$('msg').textContent=e.message)},()=>$('msg').textContent='Bitte erlaube den Standortzugriff.');
+ if(route)q('.via').onclick=()=>{const all=[...document.querySelectorAll('#stops .row')],row=stop('Zwischenstopp',title(p),pos);all.at(-1).before(row);search()};
+ if(!t.name&&!t['addr:street'])json(`https://photon.komoot.io/reverse?lang=de&lat=${p.lat}&lon=${p.lon}`).then(j=>{const a=j.features[0]?.properties;const s=a&&(a.street||a.city);if(s){t['addr:street']=a.city&&a.street?a.street+', '+a.city:s;q('.n').textContent=title(p);label()}}).catch(()=>{});
+ json(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,precipitation`).then(j=>q('.w').textContent=`Jetzt ${j.current.temperature_2m} °C, ${j.current.precipitation>0?'Niederschlag':'kein Niederschlag'}`).catch(()=>{});
+ let src=/^https:.*\.(jpe?g|png)$/i.test(t.image||'')?t.image:'',note='Foto aus OpenStreetMap';
+ if(!src&&/^File:/.test(t.wikimedia_commons||'')){src='https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(t.wikimedia_commons.slice(5))+'?width=400';note='Wikimedia Commons'}
+ if(!src){const y=.0006,x=y/Math.cos(p.lat*Math.PI/180);src=`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=${p.lon-x},${p.lat-y},${p.lon+x},${p.lat+y}&bboxSR=4326&size=400,300&format=jpg&f=image`;note='Luftbild: Esri World Imagery'}
+ q('.pic').innerHTML=`<img alt="Bild des Platzes" src="${esc(src)}"><small>${note}</small>`;q('img').onload=()=>m.getPopup().update()}
+$('live').onclick=()=>{if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null;me.remove();$('live').textContent='Live-Navigation starten';return}
+ $('live').textContent='Live-Navigation beenden';me=L.circleMarker(line[0],{radius:9,color:'#fff',fillColor:'#2f7df6',fillOpacity:1}).addTo(map);let n=1;
+ watch=navigator.geolocation.watchPosition(g=>{const p=[g.coords.latitude,g.coords.longitude];me.setLatLng(p);map.setView(p,17);
+  const at=s=>[s.maneuver.location[1],s.maneuver.location[0]];while(n<steps.length-1&&km(p,at(steps[n]))<.03)n++;
+  $('msg').textContent=`In ${Math.round(km(p,at(steps[n]))*1000)} m: ${text(steps[n])}${toLine(p,line)>.08?' (du bist abseits der Route)':''}`},()=>$('msg').textContent='Standort nicht verfügbar.',{enableHighAccuracy:true})};
+$('tabN').onclick=()=>setMode(false);$('tabR').onclick=()=>setMode(true);$('go').onclick=search;
+$('add').onclick=()=>$('stops').lastElementChild.before(stop('Zwischenstopp'));
+$('r').oninput=()=>$('rv').textContent=$('r').value;
+$('me').onclick=()=>navigator.geolocation.getCurrentPosition(g=>{const i=document.querySelector('#stops input');i.value='Mein Standort';i.pos=[g.coords.latitude,g.coords.longitude]},()=>$('msg').textContent='Bitte erlaube den Standortzugriff.');
+$('share').onclick=async()=>{const s={route,r:$('r').value,m:$('mode').value,f:$('type').value,s:[...document.querySelectorAll('#stops input')].map(i=>[i.value,i.pos])};
+ const u=location.href.split('#')[0]+'#'+encodeURIComponent(JSON.stringify(s));try{await navigator.clipboard.writeText(u);$('msg').textContent='Link kopiert'}catch(e){location.hash=u.split('#')[1];$('msg').textContent='Kopiere den Link aus der Adresszeile.'}};
+setMode(false);
+if(location.hash)try{const s=JSON.parse(decodeURIComponent(location.hash.slice(1)));setMode(s.route);$('r').value=s.r;$('rv').textContent=s.r;$('mode').value=s.m;$('type').value=s.f;
+ $('stops').replaceChildren(...s.s.map(x=>stop('Ort',x[0],x[1])));search()}catch(e){}
+</script></body></html>
