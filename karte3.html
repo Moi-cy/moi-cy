@@ -8,7 +8,7 @@ aside{width:370px;overflow:auto;padding:16px}#map{flex:1}
 .back{display:inline-block;border:1px solid #383b43;border-radius:8px;padding:8px 12px;text-decoration:none}
 h1{font:700 26px/1.15 system-ui;margin:8px 0}a{color:var(--a)}
 input,select,button{font:inherit;color:var(--t);background:var(--s);border:1px solid #383b43;border-radius:8px;padding:9px;width:100%;margin:4px 0}
-button{cursor:pointer}.main{background:var(--a);color:#101114;font-weight:700}
+button{cursor:pointer}button:disabled{opacity:.5}.main{background:var(--a);color:#101114;font-weight:700}
 .row{display:flex;gap:6px}.row>button.x{width:44px}[hidden]{display:none!important}
 .hit{border-bottom:1px solid #33363d;padding:10px 0;cursor:pointer}small{color:var(--m)}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--s);color:var(--t)}.leaflet-popup-content img{width:100%;border-radius:6px}
@@ -61,21 +61,26 @@ function toLine(p,l){const k=Math.cos(p[0]*Math.PI/180);let best=1e9;for(let i=1
  const ax=(l[i-1][1]-p[1])*k,ay=l[i-1][0]-p[0],dx=(l[i][1]-l[i-1][1])*k,dy=l[i][0]-l[i-1][0];
  const t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1)));best=Math.min(best,Math.hypot(ax+t*dx,ay+t*dy))}return best*111.2}
 async function load(pts,rad){
- const step=Math.max(1,Math.floor(pts.length/100)),s=pts.filter((_,i)=>i%step==0||i==pts.length-1).map(p=>p.map(x=>x.toFixed(4)));
+ try{return await json('skateparks.json')}catch(e){}
+ const step=Math.max(1,Math.floor(pts.length/60)),s=pts.filter((_,i)=>i%step==0||i==pts.length-1).map(p=>p.map(x=>x.toFixed(4)));
  const a=`(around:${rad*1000},${s.join(',')})`,q=`[out:json][timeout:60];(nwr[sport~skateboard]${a};nwr[leisure=pumptrack]${a};);out center tags;`;
  const key='sk:'+q;let old;
  try{old=JSON.parse(localStorage[key]||'null')}catch(e){}
  if(old&&Date.now()-old.time<6048e5)return old.d;
- let j;const servers=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'];
- for(let n=0;n<6&&!j;n++){
-  if(n){$('msg').textContent=`Server ausgelastet, neuer Versuch ${n+1} von 6 …`;await new Promise(f=>setTimeout(f,n*3000))}
-  try{const r=await json(servers[n%2]+'?data='+encodeURIComponent(q));if(!r.remark)j=r}catch(e){}}
- if(!j){if(old)return old.d;throw Error('Die Server antworten gerade nicht. Versuch es in ein paar Minuten noch einmal oder wähle einen kleineren Umkreis.')}
+ const servers=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+ const errors=[];let j;
+ try{j=await Promise.any(servers.map(async u=>{
+  try{const r=await fetch(u,{method:'POST',body:new URLSearchParams({data:q}),signal:AbortSignal.timeout(70000)});
+   if(!r.ok)throw Error('Fehler '+r.status);
+   const x=await r.json();if(x.remark)throw Error(x.remark);return x}
+  catch(e){errors.push(new URL(u).host+': '+e.message);throw e}}))}
+ catch(e){if(old)return old.d;throw Error('Suche fehlgeschlagen. '+errors.join(' | '))}
  const d=j.elements.map(e=>({id:e.type+e.id,lat:e.lat??e.center.lat,lon:e.lon??e.center.lon,tags:e.tags||{}}));
  try{localStorage[key]=JSON.stringify({time:Date.now(),d})}catch(e){}
  return d}
 const match=(p,f)=>{const t=p.tags;return !f||(f=='pump'?t.leisure=='pumptrack':f=='indoor'?t.indoor=='yes'||!!t.building:f=='lit'?t.lit=='yes':t.leisure!='pumptrack')};
 async function search(){
+ $('go').disabled=true;
  try{$('msg').textContent='Suche läuft …';$('nav').innerHTML='';$('list').innerHTML='';layer.clearLayers();routeLayer.clearLayers();$('live').hidden=true;line=null;
  const pts=[];for(const i of document.querySelectorAll('#stops input'))if(i.value)pts.push(await locate(i));
  if(pts.length<(route?2:1))throw Error(route?'Gib Start und Ziel ein.':'Gib einen Ort ein.');
@@ -84,7 +89,8 @@ async function search(){
  const all=await load(route?line:[pts[0]],rad);
  const found=all.filter(p=>match(p,$('type').value)).map(p=>({...p,d:route?toLine([p.lat,p.lon],line):km(pts[0],[p.lat,p.lon])})).filter(p=>p.d<=rad).sort((a,b)=>a.d-b.d);
  $('msg').textContent=found.length?found.length+' Plätze gefunden':'Keine Plätze gefunden. Vergrößere den Umkreis.';
- found.forEach((p,n)=>show(p,n<200))}catch(e){$('msg').textContent=e.message}}
+ found.forEach((p,n)=>show(p,n<200))}catch(e){$('msg').textContent=e.message}
+ $('go').disabled=false}
 const title=p=>p.tags.name||(p.tags.leisure=='pumptrack'?'Pumptrack':'Skateplatz')+(p.tags['addr:street']?' '+p.tags['addr:street']:'');
 function show(p,inList){
  const m=L.circleMarker([p.lat,p.lon],{radius:8,color:'#fff',fillColor:'#e5484d',fillOpacity:1}).addTo(layer).bindPopup('',{maxWidth:260,minWidth:220});
