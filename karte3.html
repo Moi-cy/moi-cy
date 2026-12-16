@@ -4,6 +4,7 @@
 :root{--bg:#101114;--s:#1b1d22;--t:#f2f2ee;--m:#a2a5ad;--a:#f2f2ee}
 *{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;background:var(--bg);color:var(--t);font:15px/1.45 system-ui,sans-serif}
 aside{width:370px;overflow:auto;padding:16px}#map{flex:1}
+.dark .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.9)}
 .back{display:inline-block;border:1px solid #383b43;border-radius:8px;padding:8px 12px;text-decoration:none}
 h1{font:700 26px/1.15 system-ui;margin:8px 0}a{color:var(--a)}
 input,select,button{font:inherit;color:var(--t);background:var(--s);border:1px solid #383b43;border-radius:8px;padding:9px;width:100%;margin:4px 0}
@@ -27,12 +28,12 @@ button{cursor:pointer}.main{background:var(--a);color:#101114;font-weight:700}
 <p><small>Je länger die Strecke und je größer der Umkreis, desto länger dauert die Suche.</small></p>
 <div id="msg" role="status"></div><div id="nav"></div><div id="list"></div>
 <p><small>Daten: © OpenStreetMap-Mitwirkende, möglicherweise unvollständig.</small></p>
-</aside><div id="map"></div>
+</aside><div id="map" class="dark"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const map=L.map('map').setView([50,10],5),layer=L.layerGroup().addTo(map),routeLayer=L.layerGroup().addTo(map);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
 let route=false,line=null,steps=[],watch=null,me;
 const json=async u=>{const r=await fetch(u);if(!r.ok)throw Error('Dienst nicht erreichbar ('+r.status+')');return r.json()};
 const km=(a,b)=>map.distance(a,b)/1000;
@@ -51,7 +52,7 @@ async function locate(i){if(i.pos)return i.pos;const j=await json('https://photo
 async function getRoute(pts){const m=$('mode').value;
  const j=await json(`https://routing.openstreetmap.de/routed-${m}/route/v1/driving/${pts.map(p=>p[1]+','+p[0]).join(';')}?overview=full&geometries=geojson&steps=true`);
  const r=j.routes[0];line=r.geometry.coordinates.map(c=>[c[1],c[0]]);steps=r.legs.flatMap(l=>l.steps);
- routeLayer.clearLayers();L.polyline(line,{color:'#f2f2ee',weight:5}).addTo(routeLayer);map.fitBounds(line);$('live').hidden=false;
+ routeLayer.clearLayers();L.polyline(line,{color:'#2f7df6',weight:5}).addTo(routeLayer);map.fitBounds(line);$('live').hidden=false;
  $('nav').innerHTML=`<p><b>${(r.distance/1000).toFixed(1)} km, ${Math.round(r.duration/60)} min</b></p><details><summary>Abbiegehinweise</summary><ol>${steps.map(s=>'<li>'+esc(text(s))+' <small>'+Math.round(s.distance)+' m</small></li>').join('')}</ol></details>`}
 function text(s){const m=s.maneuver,d={left:'Links abbiegen',right:'Rechts abbiegen','slight left':'Leicht links','slight right':'Leicht rechts','sharp left':'Scharf links','sharp right':'Scharf rechts',straight:'Geradeaus',uturn:'Wenden'};
  const a=m.type=='depart'?'Losfahren':m.type=='arrive'?'Ziel oder Zwischenstopp erreicht':/roundabout|rotary/.test(m.type)?'Kreisverkehr, Ausfahrt '+(m.exit||''):d[m.modifier]||'Weiter';return a+(s.name?' auf '+s.name:'')}
@@ -79,14 +80,14 @@ async function search(){
  const pts=[];for(const i of document.querySelectorAll('#stops input'))if(i.value)pts.push(await locate(i));
  if(pts.length<(route?2:1))throw Error(route?'Gib Start und Ziel ein.':'Gib einen Ort ein.');
  const rad=+$('r').value;
- if(route)await getRoute(pts);else{const c=L.circle(pts[0],{radius:rad*1000,color:'#f2f2ee',fillOpacity:.05}).addTo(routeLayer);map.fitBounds(c.getBounds())}
+ if(route)await getRoute(pts);else{const c=L.circle(pts[0],{radius:rad*1000,color:'#2f7df6',fillOpacity:.05}).addTo(routeLayer);map.fitBounds(c.getBounds())}
  const all=await load(route?line:[pts[0]],rad);
  const found=all.filter(p=>match(p,$('type').value)).map(p=>({...p,d:route?toLine([p.lat,p.lon],line):km(pts[0],[p.lat,p.lon])})).filter(p=>p.d<=rad).sort((a,b)=>a.d-b.d);
  $('msg').textContent=found.length?found.length+' Plätze gefunden':'Keine Plätze gefunden. Vergrößere den Umkreis.';
  found.forEach((p,n)=>show(p,n<200))}catch(e){$('msg').textContent=e.message}}
 const title=p=>p.tags.name||(p.tags.leisure=='pumptrack'?'Pumptrack':'Skateplatz')+(p.tags['addr:street']?' '+p.tags['addr:street']:'');
 function show(p,inList){
- const m=L.circleMarker([p.lat,p.lon],{radius:8,color:'#101114',fillColor:'#f2f2ee',fillOpacity:1}).addTo(layer).bindPopup('',{maxWidth:260,minWidth:220});
+ const m=L.circleMarker([p.lat,p.lon],{radius:8,color:'#fff',fillColor:'#e5484d',fillOpacity:1}).addTo(layer).bindPopup('',{maxWidth:260,minWidth:220});
  const d=document.createElement('div');d.className='hit';
  const label=()=>d.innerHTML=`<b>${esc(title(p))}</b><br><small>${p.d.toFixed(1)} km ${route?'von der Route':'entfernt'}</small>`;label();
  d.onclick=()=>{map.setView([p.lat,p.lon],16);m.openPopup()};if(inList)$('list').append(d);
