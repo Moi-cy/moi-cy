@@ -103,7 +103,7 @@ async function detail(p,m,label){
  box.innerHTML=`<b class="n">${esc(title(p))}</b><div class="pic"></div><div class="i">${[t.surface&&'Untergrund: '+esc(t.surface),t.lit=='yes'&&'beleuchtet',t.fee=='yes'&&'kostet Eintritt',t.opening_hours&&esc(t.opening_hours)].filter(Boolean).join('<br>')}</div><div class="w"></div>
  <button class="main go">Route hierhin</button>${route?'<button class="via">Als Zwischenstopp</button>':''}`;
  m.setPopupContent(box);const q=s=>box.querySelector(s),pos=[p.lat,p.lon];
- q('.go').onclick=()=>navigator.geolocation.getCurrentPosition(g=>{m.closePopup();getRoute([[g.coords.latitude,g.coords.longitude],pos]).catch(e=>$('msg').textContent=e.message)},()=>$('msg').textContent='Bitte erlaube den Standortzugriff.');
+ q('.go').onclick=async()=>{try{const i=document.querySelector('#stops input');if(!i.value)throw Error('Gib zuerst einen Startort ein.');const start=await locate(i);m.closePopup();await getRoute([start,pos])}catch(e){$('msg').textContent=e.message}};
  if(route)q('.via').onclick=()=>{const all=[...document.querySelectorAll('#stops .row')],row=stop('Zwischenstopp',title(p),pos);all.at(-1).before(row);search()};
  if(!t.name&&!t['addr:street'])json(`https://photon.komoot.io/reverse?lang=de&lat=${p.lat}&lon=${p.lon}`).then(j=>{const a=j.features[0]?.properties;const s=a&&(a.street||a.city);if(s){t['addr:street']=a.city&&a.street?a.street+', '+a.city:s;q('.n').textContent=title(p);label()}}).catch(()=>{});
  json(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,precipitation`).then(j=>q('.w').textContent=`Jetzt ${j.current.temperature_2m} °C, ${j.current.precipitation>0?'Niederschlag':'kein Niederschlag'}`).catch(()=>{});
