@@ -22,10 +22,12 @@
 
         /* HERO MIT INTRO + VIDEO */
         .home-hero { height: calc(100vh - 76px); height: calc(100svh - 76px); min-height: 420px; position: relative; overflow: hidden; background: #050505; }
-        .hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 2.2s ease; }
+        .hero-videos { position: absolute; inset: 0; opacity: 0; transition: opacity 2.2s ease; }
+        .hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+        .hero-video.aktiv { opacity: 1; z-index: 1; }
         .hero-logo { position: absolute; z-index: 2; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; transition: opacity 2.2s ease, transform 2.2s ease, filter 2.2s ease; }
         .hero-logo canvas { width: min(92%, 1200px); height: auto; }
-        .home-hero.fertig .hero-video { opacity: 1; }
+        .home-hero.fertig .hero-videos { opacity: 1; }
         .home-hero.fertig .hero-logo { opacity: 0; transform: scale(0.7); filter: blur(6px); }
         .home-scroll { position: absolute; z-index: 3; bottom: 28px; left: 50%; transform: translateX(-50%); font-size: 10px; letter-spacing: 4px; color: #ffffff; text-shadow: 0 1px 6px #000000; }
 
@@ -90,7 +92,10 @@
 
         <!-- HERO -->
         <section class="home-hero" id="hero">
-            <video class="hero-video" id="heroVideo" src="intro.mp4" muted loop playsinline preload="auto"></video>
+            <div class="hero-videos">
+                <video class="hero-video aktiv" muted playsinline preload="auto"></video>
+                <video class="hero-video" muted playsinline preload="auto"></video>
+            </div>
 
             <div class="hero-logo">
                 <canvas id="sprayCanvas" role="img" aria-label="Moi-cy"></canvas>
@@ -177,24 +182,69 @@
     <!-- Gemeinsames JavaScript -->
     <script src="script.js"></script>
 
-    <!-- SPRAY-INTRO -->
+    <!-- SPRAY-INTRO + VIDEOTEILE -->
     <script>
     (function () {
+        const TEILE = 7; // Anzahl der Videoteile (intro1.mp4 bis intro7.mp4)
+        const DAUER = 2800; // Sprühdauer in Millisekunden
+
         const hero = document.getElementById("hero");
-        const video = document.getElementById("heroVideo");
+        const videos = document.querySelectorAll(".hero-video");
         const canvas = document.getElementById("sprayCanvas");
         const ctx = canvas.getContext("2d");
         const maske = document.createElement("canvas");
         const m = maske.getContext("2d");
         const bild = new Image();
-        const DAUER = 2800; // Sprühdauer in Millisekunden
+        let aktiv = 0;
+        let fehler = 0;
+
+        function naechste(nr) { return nr % TEILE + 1; }
+
+        function laden(video, nr) {
+            video.dataset.nr = nr;
+            video.src = "intro" + nr + ".mp4";
+            video.load();
+        }
+
+        function wechseln() {
+            const alt = videos[aktiv];
+            const neu = videos[1 - aktiv];
+            function zeigen() {
+                neu.classList.add("aktiv");
+                alt.classList.remove("aktiv");
+                aktiv = 1 - aktiv;
+                laden(alt, naechste(Number(neu.dataset.nr)));
+            }
+            neu.play().then(zeigen).catch(function () {
+                if (!neu.error) { neu.controls = true; zeigen(); }
+            });
+        }
+
+        videos.forEach(function (video) {
+            video.addEventListener("ended", function () {
+                if (video === videos[aktiv]) wechseln();
+            });
+            video.addEventListener("playing", function () { fehler = 0; });
+            // Fehlt ein Teil, wird er übersprungen
+            video.addEventListener("error", function () {
+                if (video !== videos[aktiv] && fehler++ < TEILE) {
+                    laden(video, naechste(Number(video.dataset.nr)));
+                }
+            });
+        });
+
+        laden(videos[0], 1);
+        laden(videos[1], naechste(1));
 
         function videoStarten() {
+            const video = videos[aktiv];
             if (video.error) return; // ohne Video bleibt das Logo stehen
-            hero.classList.add("fertig");
-            video.play().catch(function () { video.controls = true; });
+            video.play().then(function () {
+                hero.classList.add("fertig");
+            }).catch(function () {
+                if (!video.error) { video.controls = true; hero.classList.add("fertig"); }
+            });
         }
-        video.addEventListener("error", function () { hero.classList.remove("fertig"); });
 
         function punkt(x, y, r) {
             const g = m.createRadialGradient(x, y, 0, x, y, r);
