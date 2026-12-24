@@ -20,50 +20,14 @@
         /* HOMEPAGE */
         .home-page { background: #050505; color: #f5f5f5; }
 
-        /* HERO */
-        .home-hero { min-height: calc(100vh - 76px); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; padding: 80px 24px 100px; text-align: center; overflow: hidden; }
-        .home-logo-wrap { position: relative; display: inline-block; padding: 55px 80px 70px; animation: graffitiIn 1.4s ease-out both; }
-        .home-logo { position: relative; z-index: 3; color: #ffffff; font-family: "Sedgwick Ave Display", "Brush Script MT", cursive; font-size: clamp(90px, 14vw, 190px); font-weight: 400; line-height: 0.9; letter-spacing: -4px; transform: rotate(-3deg); text-shadow: 4px 4px 0 rgba(255,255,255,0.08), -3px 2px 0 rgba(255,255,255,0.05); user-select: none; white-space: nowrap; }
-
-        /* FARBE / SPRITZER */
-        .paint-splash, .paint-splash::before, .paint-splash::after { position: absolute; display: block; content: ""; pointer-events: none; }
-        .paint-splash { z-index: 1; width: 14px; height: 14px; background: #ffffff; border-radius: 50%; opacity: 0.75; }
-
-        .splash-1 { left: 5%; top: 27%; width: 14px; height: 14px; }
-        .splash-1::before { width: 6px; height: 6px; background: #ffffff; border-radius: 50%; left: -25px; top: 21px; }
-        .splash-1::after { width: 3px; height: 3px; background: #ffffff; border-radius: 50%; left: 34px; top: -21px; }
-
-        .splash-2 { right: 4%; top: 17%; width: 10px; height: 10px; }
-        .splash-2::before { width: 5px; height: 5px; background: #ffffff; border-radius: 50%; right: -28px; top: 28px; }
-        .splash-2::after { width: 6px; height: 6px; background: #ffffff; border-radius: 50%; right: 17px; top: -25px; }
-
-        .splash-3 { left: 19%; bottom: 8%; width: 8px; height: 8px; }
-        .splash-3::before { width: 3px; height: 3px; background: #ffffff; border-radius: 50%; left: -20px; top: 17px; }
-        .splash-3::after { width: 5px; height: 5px; background: #ffffff; border-radius: 50%; left: 29px; top: 22px; }
-
-        .splash-4 { right: 18%; bottom: 5%; width: 12px; height: 12px; }
-        .splash-4::before { width: 4px; height: 4px; background: #ffffff; border-radius: 50%; right: -27px; top: 14px; }
-        .splash-4::after { width: 3px; height: 3px; background: #ffffff; border-radius: 50%; right: 28px; top: 28px; }
-
-        .home-logo-wrap::before { content: ""; position: absolute; width: 5px; height: 5px; background: #ffffff; border-radius: 50%; left: 15%; top: 18%; opacity: 0.65; box-shadow: 38px 48px 0 1px #ffffff, 92px -15px 0 -1px #ffffff, 165px 72px 0 0 #ffffff, 245px 10px 0 -1px #ffffff, 315px 62px 0 1px #ffffff, 390px -5px 0 -1px #ffffff; }
-        .home-logo-wrap::after { content: ""; position: absolute; width: 7px; height: 7px; background: #ffffff; border-radius: 50%; right: 11%; bottom: 18%; opacity: 0.6; box-shadow: -45px 32px 0 -1px #ffffff, -100px -20px 0 1px #ffffff, -155px 45px 0 -2px #ffffff, -210px 8px 0 0 #ffffff; }
-
-        /* VERLAUFENE FARBTROPFEN */
-        .paint-drip { position: absolute; z-index: 2; width: 8px; height: 30px; background: #ffffff; border-radius: 0 0 8px 8px; opacity: 0.68; pointer-events: none; }
-        .paint-drip::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 5px; height: 10px; transform: translateX(-50%); background: #ffffff; border-radius: 50%; opacity: 0.7; }
-        .drip-1 { left: 30%; top: 67%; height: 42px; transform: rotate(4deg); }
-        .drip-2 { left: 63%; top: 57%; height: 29px; transform: rotate(-3deg); }
-        .drip-3 { right: 12%; top: 47%; width: 5px; height: 20px; }
-        .drip-4 { left: 12%; top: 51%; width: 5px; height: 23px; transform: rotate(-4deg); }
-        .drip-5 { right: 28%; bottom: 13%; width: 6px; height: 34px; transform: rotate(3deg); }
-
-        /* LOGO ANIMATION */
-        @keyframes graffitiIn {
-            0% { opacity: 0; transform: translateY(22px) rotate(-3deg) scale(0.88); filter: blur(8px); }
-            55% { opacity: 1; filter: blur(0); }
-            100% { opacity: 1; transform: translateY(0) rotate(-3deg) scale(1); }
-        }
-        .home-scroll { position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%); font-size: 10px; letter-spacing: 4px; color: #858585; }
+        /* HERO MIT INTRO + VIDEO */
+        .home-hero { height: calc(100vh - 76px); height: calc(100svh - 76px); min-height: 420px; position: relative; overflow: hidden; background: #050505; }
+        .hero-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 2.2s ease; }
+        .hero-logo { position: absolute; z-index: 2; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; transition: opacity 2.2s ease, transform 2.2s ease, filter 2.2s ease; }
+        .hero-logo canvas { width: min(92%, 1200px); height: auto; }
+        .home-hero.fertig .hero-video { opacity: 1; }
+        .home-hero.fertig .hero-logo { opacity: 0; transform: scale(0.7); filter: blur(6px); }
+        .home-scroll { position: absolute; z-index: 3; bottom: 28px; left: 50%; transform: translateX(-50%); font-size: 10px; letter-spacing: 4px; color: #ffffff; text-shadow: 0 1px 6px #000000; }
 
         /* HOME SECTIONS */
         .home-section { width: min(1400px, calc(100% - 48px)); margin: 0 auto; padding: 110px 0; }
@@ -100,9 +64,7 @@
 
         /* RESPONSIVE */
         @media (max-width: 900px) {
-            .home-hero { min-height: calc(100vh - 68px); padding-top: 60px; }
-            .home-logo-wrap { padding: 40px 45px 55px; }
-            .home-logo { font-size: clamp(76px, 17vw, 130px); letter-spacing: -2px; }
+            .home-hero { height: calc(100vh - 68px); height: calc(100svh - 68px); }
             .home-section { width: min(100% - 32px, 700px); padding: 80px 0; }
             .home-heading-row { align-items: flex-start; flex-direction: column; gap: 22px; }
             .home-image-grid { grid-template-columns: 1fr; }
@@ -110,8 +72,6 @@
             .home-contact { align-items: flex-start; flex-direction: column; padding-top: 70px; padding-bottom: 70px; }
         }
         @media (max-width: 600px) {
-            .home-logo-wrap { padding: 30px 25px 45px; }
-            .home-logo { font-size: clamp(66px, 20vw, 105px); letter-spacing: -1px; }
             .home-section { width: calc(100% - 28px); padding: 65px 0; }
             .home-heading { letter-spacing: -2px; }
             .home-about-text { font-size: 16px; line-height: 1.65; }
@@ -129,21 +89,12 @@
     <main>
 
         <!-- HERO -->
-        <section class="home-hero">
-            <div class="home-logo-wrap" aria-label="Moi-cy">
-                <!-- Sprenkel -->
-                <span class="paint-splash splash-1"></span>
-                <span class="paint-splash splash-2"></span>
-                <span class="paint-splash splash-3"></span>
-                <span class="paint-splash splash-4"></span>
-                <!-- verlaufene Farbe -->
-                <span class="paint-drip drip-1"></span>
-                <span class="paint-drip drip-2"></span>
-                <span class="paint-drip drip-3"></span>
-                <span class="paint-drip drip-4"></span>
-                <span class="paint-drip drip-5"></span>
-                <!-- Graffiti-Schriftzug -->
-                <div class="home-logo">Moi-cy</div>
+        <section class="home-hero" id="hero">
+            <!-- HIER DEIN VIDEO EINTRAGEN -->
+            <video class="hero-video" id="heroVideo" src="videos/intro.mp4" muted loop playsinline preload="auto"></video>
+
+            <div class="hero-logo">
+                <canvas id="sprayCanvas" role="img" aria-label="Moi-cy"></canvas>
             </div>
             <div class="home-scroll">SCROLL</div>
         </section>
@@ -226,6 +177,98 @@
 
     <!-- Gemeinsames JavaScript -->
     <script src="script.js"></script>
+
+    <!-- SPRAY-INTRO -->
+    <script>
+    (function () {
+        const hero = document.getElementById("hero");
+        const video = document.getElementById("heroVideo");
+        const canvas = document.getElementById("sprayCanvas");
+        const ctx = canvas.getContext("2d");
+        const maske = document.createElement("canvas");
+        const m = maske.getContext("2d");
+        const bild = new Image();
+        const DAUER = 2800; // Sprühdauer in Millisekunden
+
+        function videoStarten() {
+            if (video.error) return; // ohne Video bleibt das Logo stehen
+            hero.classList.add("fertig");
+            video.play().catch(function () { video.controls = true; });
+        }
+        video.addEventListener("error", function () { hero.classList.remove("fertig"); });
+
+        function punkt(x, y, r) {
+            const g = m.createRadialGradient(x, y, 0, x, y, r);
+            g.addColorStop(0, "rgba(0,0,0,0.9)");
+            g.addColorStop(0.6, "rgba(0,0,0,0.5)");
+            g.addColorStop(1, "rgba(0,0,0,0)");
+            m.fillStyle = g;
+            m.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+
+        function zeichnen() {
+            ctx.globalCompositeOperation = "source-over";
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(bild, 0, 0);
+            ctx.globalCompositeOperation = "destination-in";
+            ctx.drawImage(maske, 0, 0);
+            ctx.globalCompositeOperation = "source-over";
+        }
+
+        bild.onload = function () {
+            const w = canvas.width = maske.width = bild.width;
+            const h = canvas.height = maske.height = bild.height;
+
+            if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                ctx.drawImage(bild, 0, 0);
+                setTimeout(videoStarten, 1200);
+                return;
+            }
+
+            let start = null;
+            let alt = 0;
+
+            function frame(zeit) {
+                if (start === null) start = zeit;
+                const p = Math.min((zeit - start) / DAUER, 1);
+                let x = 0, y = 0;
+
+                // Sprühdose fährt im Zickzack von links nach rechts
+                for (let t = alt; t <= p; t += 0.002) {
+                    x = t * w * 1.1 - w * 0.05;
+                    y = h / 2 + Math.sin(t * 75) * h * 0.4;
+                    punkt(x, y, h * 0.2);
+                    for (let i = 0; i < 3; i++) {
+                        punkt(x + (Math.random() - 0.5) * h * 0.7,
+                              y + (Math.random() - 0.5) * h * 0.7,
+                              2 + Math.random() * 7);
+                    }
+                }
+                alt = p;
+                zeichnen();
+
+                if (p < 1) {
+                    // Farbnebel an der Sprühdose
+                    ctx.fillStyle = "#168cff";
+                    for (let i = 0; i < 70; i++) {
+                        const a = Math.random() * Math.PI * 2;
+                        const d = Math.random() * h * 0.2;
+                        ctx.fillRect(x + Math.cos(a) * d, y + Math.sin(a) * d, 3, 3);
+                    }
+                    requestAnimationFrame(frame);
+                } else {
+                    ctx.clearRect(0, 0, w, h);
+                    ctx.drawImage(bild, 0, 0);
+                    setTimeout(videoStarten, 1200);
+                }
+            }
+            requestAnimationFrame(frame);
+        };
+
+        bild.onerror = videoStarten;
+        bild.src = "bilder/moi-cy-graffiti.png";
+    })();
+    </script>
 
 </body>
 </html>
