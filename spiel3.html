@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Moi-cy Bowl Run</title>
+<link href="https://fonts.googleapis.com/css2?family=Sedgwick+Ave+Display&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#120c24;color:#fff;font-family:Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+#hud{position:fixed;top:14px;left:18px;font-weight:900;font-size:22px;text-shadow:0 2px 6px #000}
+#trick{position:fixed;top:18%;width:100%;text-align:center;font:44px "Sedgwick Ave Display",cursive;text-shadow:3px 3px 0 #168cff}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;text-align:center;background:rgba(10,6,24,.6)}
+#menu[hidden]{display:none}
+h1{margin:0;font:400 clamp(52px,12vw,120px)/1 "Sedgwick Ave Display",cursive;text-shadow:5px 5px 0 #168cff}
+p{margin:0;line-height:1.7}
+button{padding:16px 40px;border:0;background:#168cff;color:#fff;font-weight:900;letter-spacing:2px;cursor:pointer}
+a{color:#fff;font-size:13px}
+</style>
+</head>
+<body>
+<div id="hud"></div>
+<div id="trick"></div>
+<div id="menu">
+  <h1 id="titel">Bowl Run</h1>
+  <p id="info">← → carven · ↑ Ollie<br>In der Luft: ↑ Kickflip · ↓ Shove-it<br>↓ am Boden: ducken<br>Handy: ziehen zum Lenken, hoch/runter wischen</p>
+  <button id="start">DROP IN</button>
+  <a href="index.html">Zurück zur Startseite</a>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+function textur(w, h, malen) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  malen(c.getContext("2d"));
+  return new THREE.CanvasTexture(c);
+}
+
+const scene = new THREE.Scene();
+scene.background = textur(2, 256, g => {
+  const v = g.createLinearGradient(0, 0, 0, 256);
+  v.addColorStop(0, "#161044"); v.addColorStop(0.3, "#7a2f7a"); v.addColorStop(0.46, "#ff8a4c"); v.addColorStop(0.6, "#35234a");
+  g.fillStyle = v; g.fillRect(0, 0, 2, 256);
+});
+scene.fog = new THREE.Fog(0x8a4a6a, 40, 120);
+const kamera = new THREE.PerspectiveCamera(65, 1, 0.1, 300);
+function groesse() {
+  renderer.setSize(innerWidth, innerHeight);
+  kamera.aspect = innerWidth / innerHeight;
+  kamera.fov = kamera.aspect < 1 ? 80 : 65;
+  kamera.updateProjectionMatrix();
+}
+addEventListener("resize", groesse); groesse();
+
+scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x3a2430, 0.75));
+const sonne = new THREE.DirectionalLight(0xffc08a, 1);
+sonne.position.set(-12, 14, 6); sonne.castShadow = true;
+sonne.shadow.mapSize.set(1024, 1024);
+Object.assign(sonne.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16 });
+scene.add(sonne);
+
+const mat = (farbe, rau = 0.8, metall = 0) => new THREE.MeshStandardMaterial({ color: farbe, roughness: rau, metalness: metall });
+function teil(geo, m, x, y, z, eltern) {
+  const o = new THREE.Mesh(geo, m);
+  o.position.set(x, y, z); o.castShadow = true; eltern.add(o);
+  return o;
+}
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const zyl = (a, b, h) => new THREE.CylinderGeometry(a, b, h, 14);
+
+// Betonkanal mit runden Transitions
+const boden = x => Math.pow(Math.max(0, Math.abs(x) - 5), 2) * 0.17;
+const beton = textur(256, 256, g => {
+  g.fillStyle = "#96939b"; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 5000; i++) {
+    g.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,.1)" : "rgba(255,255,255,.1)";
+    g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+  }
+  g.fillStyle = "#55525c"; g.fillRect(0, 0, 256, 4); g.fillRect(0, 0, 3, 256);
+});
+beton.wrapS = beton.wrapT = THREE.RepeatWrapping;
+beton.repeat.set(4, 30);
+const flaeche = new THREE.PlaneGeometry(20, 180, 60, 1);
+flaeche.rotateX(-Math.PI / 2);
+const pos = flaeche.attributes.position;
+for (let i = 0; i < pos.count; i++) pos.setY(i, boden(pos.getX(i)));
+flaeche.computeVertexNormals();
+const bahn = new THREE.Mesh(flaeche, new THREE.MeshStandardMaterial({ map: beton, roughness: 0.9 }));
+bahn.position.z = -75; bahn.receiveShadow = true; scene.add(bahn);
+for (const s of [-1, 1]) {
+  teil(zyl(0.14, 0.14, 180), mat(0x168cff, 0.3, 0.6), s * 10, boden(10), -75, scene).rotation.x = Math.PI / 2;
+  teil(box(8, 0.2, 180), mat(0x4a4452), s * 14, boden(10) - 0.12, -75, scene);
+}
+
+// Deko: Graffiti, Flutlichter, Häuser
+const logo = new THREE.TextureLoader().load("moi-cy-graffiti.png");
+const deko = [];
+for (let i = 0; i < 16; i++) {
+  const s = i % 2 ? 1 : -1, g = new THREE.Group();
+  const h = 4 + Math.random() * 9;
+  teil(box(4, h, 7), mat(0x241b3a), s * 17, h / 2 + 3, 0, g);
+  if (i % 4 < 2) {
+    const t = teil(new THREE.PlaneGeometry(7, 2.5), new THREE.MeshBasicMaterial({ map: logo, transparent: true }), s * 12, 6, 0, g);
+    t.rotation.y = -s * Math.PI / 2; t.castShadow = false;
+  } else {
+    teil(zyl(0.1, 0.1, 6), mat(0x222222), s * 11, 7, 0, g);
+    teil(box(1, 0.35, 0.5), new THREE.MeshBasicMaterial({ color: 0xfff2c4 }), s * 10.7, 10, 0, g);
+  }
+  g.position.z = -i * 8; scene.add(g); deko.push(g);
+}
+
+// Skater: seitliche Stance auf dem Board
+const skater = new THREE.Group(), board = new THREE.Group(), fahrer = new THREE.Group();
+scene.add(skater); skater.add(board, fahrer);
+const griff = mat(0x111111, 1), blau = mat(0x168cff, 0.4), weiss = mat(0xf2f2f2);
+teil(box(0.48, 0.06, 1.25), blau, 0, 0.22, 0, board);
+teil(box(0.46, 0.012, 1.23), griff, 0, 0.257, 0, board);
+for (const s of [-1, 1]) {
+  teil(box(0.48, 0.055, 0.3), blau, 0, 0.27, s * 0.74, board).rotation.x = -s * 0.38;
+  teil(box(0.42, 0.07, 0.1), mat(0xbbbbbb, 0.3, 0.9), 0, 0.15, s * 0.45, board);
+  for (const r of [-1, 1]) teil(zyl(0.09, 0.09, 0.1), weiss, r * 0.24, 0.09, s * 0.45, board).rotation.z = Math.PI / 2;
+}
+const hose = mat(0x2d3b5c), haut = mat(0xd99c74), shirt = mat(0x1b1b1f);
+const beine = [-1, 1].map(s => {
+  const b = teil(zyl(0.13, 0.1, 0.8), hose, 0, 0.67, s * 0.32, fahrer);
+  b.rotation.x = -s * 0.22;
+  teil(box(0.4, 0.14, 0.2), weiss, 0, 0.34, s * 0.42, fahrer);
+  return b;
+});
+const oben = new THREE.Group(); fahrer.add(oben);
+teil(zyl(0.3, 0.23, 0.75), shirt, 0, 1.45, 0, oben);
+teil(box(0.02, 0.2, 0.3), blau, 0.29, 1.55, 0, oben);
+for (const s of [-1, 1]) teil(zyl(0.08, 0.07, 0.75), haut, 0, 1.53, s * 0.53, oben).rotation.x = -s * 1.2;
+teil(new THREE.SphereGeometry(0.22, 18, 14), haut, 0, 2.06, 0, oben);
+teil(new THREE.SphereGeometry(0.235, 18, 10, 0, 7, 0, 1.4), blau, 0, 2.1, 0, oben);
+teil(box(0.22, 0.04, 0.24), blau, -0.24, 2.14, 0, oben);
+
+// Hindernisse
+function bauen(art) {
+  const g = new THREE.Group();
+  if (art === "huette") {
+    teil(zyl(0.05, 0.35, 0.8), mat(0xff6a13), 0, 0.4, 0, g);
+    teil(zyl(0.17, 0.22, 0.18), weiss, 0, 0.42, 0, g);
+  } else if (art === "rail") {
+    teil(zyl(0.08, 0.08, 8), mat(0xffd23f, 0.25, 0.8), 0, 0.6, 0, g).rotation.x = Math.PI / 2;
+    for (const z of [-3.5, 0, 3.5]) teil(box(0.1, 0.6, 0.1), griff, 0, 0.3, z, g);
+  } else if (art === "kicker") {
+    teil(box(2, 0.12, 1.8), mat(0xc58b4e), 0, 0.3, 0, g).rotation.x = 0.33;
+  } else if (art === "schranke") {
+    teil(box(3, 0.45, 0.2), mat(0xe8334a), 0, 1.85, 0, g);
+    for (const s of [-1.5, 1.5]) teil(box(0.14, 2, 0.14), weiss, s, 1, 0, g);
+  } else {
+    teil(new THREE.TorusGeometry(0.28, 0.13, 10, 20), mat(0xffd23f, 0.3, 0.6), 0, 0.8, 0, g);
+  }
+  return g;
+}
+
+let dinge = [], x = 0, ziel = 0, hoehe = 0, vy = 0, duck = 0, tempo = 0, weg = 0, extra = 0, welle = 0;
+let laeuft = false, trick = null, meldung = 0, best = 0;
+const taste = {};
+try { best = +localStorage.getItem("moicyBowl") || 0; } catch (e) {}
+
+function zeige(text, p) { extra += p; $("trick").textContent = text + " +" + p; meldung = 1.2; }
+function neu() {
+  dinge.forEach(o => scene.remove(o.g)); dinge = [];
+  x = ziel = hoehe = vy = duck = weg = extra = welle = 0; tempo = 15; trick = null;
+  board.rotation.set(0, 0, 0); skater.rotation.set(0, 0, 0);
+  $("menu").hidden = true; laeuft = true;
+}
+$("start").onclick = e => { e.target.blur(); neu(); };
+
+function ende() {
+  laeuft = false;
+  const p = Math.floor(weg + extra);
+  best = Math.max(best, p);
+  try { localStorage.setItem("moicyBowl", best); } catch (e) {}
+  skater.rotation.z = 1.2;
+  $("titel").textContent = "Slam!";
+  $("info").textContent = "Punkte: " + p + " · Rekord: " + best;
+  $("start").textContent = "NOCHMAL";
+  $("menu").hidden = false;
+}
+
+function hoch() {
+  if (!laeuft) return;
+  if (hoehe === 0 || vy === 0) { vy = 8.5; duck = 0; }
+  else if (!trick) trick = { name: "Kickflip", achse: "z", t: 0, p: 100 };
+}
+function runter() {
+  if (!laeuft) return;
+  if (hoehe > 0 && vy !== 0) { if (!trick) trick = { name: "Shove-it", achse: "y", t: 0, p: 80 }; }
+  else duck = 0.7;
+}
+addEventListener("keydown", e => {
+  if (!laeuft) return;
+  if (e.key.startsWith("Arrow") || e.key === " ") e.preventDefault();
+  taste[e.key] = true;
+  if (e.repeat) return;
+  if (e.key === "ArrowUp" || e.key === " ") hoch();
+  if (e.key === "ArrowDown") runter();
+});
+addEventListener("keyup", e => taste[e.key] = false);
+let finger = null;
+addEventListener("pointerdown", e => finger = { x: e.clientX, y: e.clientY, lx: e.clientX, fertig: false });
+addEventListener("pointermove", e => {
+  if (!finger) return;
+  ziel += (e.clientX - finger.lx) / innerWidth * 24; finger.lx = e.clientX;
+  const dy = e.clientY - finger.y;
+  if (!finger.fertig && Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(e.clientX - finger.x)) {
+    finger.fertig = true; dy < 0 ? hoch() : runter();
+  }
+});
+addEventListener("pointerup", () => finger = null);
+addEventListener("pointercancel", () => finger = null);
+
+function spawn() {
+  const arten = ["huette", "huette", "rail", "kicker", "schranke"];
+  const art = arten[Math.floor(Math.random() * arten.length)];
+  const ox = Math.random() * 10 - 5;
+  const dazu = (a, px, z) => {
+    const g = bauen(a); g.position.set(px, boden(px), z); scene.add(g);
+    dinge.push({ art: a, g });
+  };
+  dazu(art, ox, -100);
+  if (Math.random() < 0.6) dazu("huette", ox > 0 ? ox - 4.5 : ox + 4.5, -100);
+  const mx = Math.random() * 14 - 7;
+  for (let i = 0; i < 4; i++) dazu("rolle", mx, -110 - i * 2);
+}
+
+function update(dt) {
+  tempo = Math.min(34, tempo + dt * 0.35);
+  const s = tempo * dt;
+  weg += s; welle -= s;
+  if (welle <= 0) { spawn(); welle = 22; }
+  ziel += ((taste.ArrowRight ? 1 : 0) - (taste.ArrowLeft ? 1 : 0)) * 13 * dt;
+  ziel = Math.max(-9, Math.min(9, ziel));
+  const alt = x;
+  x += (ziel - x) * Math.min(1, dt * 8);
+  duck = Math.max(0, duck - dt);
+  if (hoehe > 0 || vy > 0) {
+    hoehe += vy * dt; vy -= 22 * dt;
+    if (hoehe <= 0) {
+      hoehe = vy = 0;
+      if (trick) return ende();
+    }
+  }
+  if (trick) {
+    trick.t += dt / 0.45;
+    board.rotation[trick.achse] = Math.min(1, trick.t) * Math.PI * 2;
+    if (trick.t >= 1) { board.rotation[trick.achse] = 0; zeige(trick.name, trick.p); trick = null; }
+  }
+  let grind = false;
+  for (const o of dinge) {
+    o.g.position.z += s;
+    if (o.art === "rolle") o.g.rotation.y += dt * 5;
+    const dx = Math.abs(o.g.position.x - x), dz = Math.abs(o.g.position.z);
+    if (o.art === "rail") {
+      if (dz < 4 && dx < 0.7) {
+        if (hoehe < 0.35) return ende();
+        if (vy <= 0 && hoehe < 0.75) {
+          hoehe = 0.55; vy = 0; grind = true; extra += 80 * dt;
+          if (!o.genutzt) { o.genutzt = true; zeige("50-50 Grind", 50); }
+          if (trick) return ende();
+        }
+      }
+    } else if (dz < 0.7 && !o.genutzt) {
+      if (o.art === "rolle" && dx < 0.8 && hoehe < 1.8) { o.genutzt = true; o.g.visible = false; extra += 25; }
+      if (o.art === "huette" && dx < 0.55 && hoehe < 0.6) return ende();
+      if (o.art === "schranke" && dx < 1.6 && (duck === 0 || hoehe > 0.2)) return ende();
+      if (o.art === "kicker" && dx < 1.2 && hoehe < 0.4) { o.genutzt = true; vy = 12; hoehe = 0.1; zeige("Big Air", 60); }
+    }
+  }
+  // Grind vorbei: wieder herunterfallen
+  if (!grind && vy === 0 && hoehe > 0) vy = -0.1;
+  dinge = dinge.filter(o => {
+    if (o.g.position.z < 12) return true;
+    scene.remove(o.g); return false;
+  });
+  for (const g of deko) { g.position.z += s; if (g.position.z > 12) g.position.z -= 128; }
+  beton.offset.y += s / 6;
+
+  skater.position.set(x, boden(x) + hoehe, 0);
+  skater.rotation.z = Math.atan(Math.sign(x) * 0.34 * Math.max(0, Math.abs(x) - 5));
+  skater.rotation.y = -(x - alt) / Math.max(dt, 0.001) * 0.025;
+  const k = duck > 0 ? 0.45 : hoehe > 0 ? 0.75 : 1;
+  beine.forEach(b => { b.scale.y = k; b.position.y = 0.28 + 0.39 * k; });
+  oben.position.y = -(1 - k) * 0.78;
+}
+
+const uhr = new THREE.Clock();
+(function schleife() {
+  requestAnimationFrame(schleife);
+  const dt = Math.min(uhr.getDelta(), 0.05);
+  if (laeuft) {
+    update(dt);
+    meldung -= dt;
+    if (meldung <= 0) $("trick").textContent = "";
+    $("hud").textContent = "Punkte " + Math.floor(weg + extra);
+  }
+  kamera.position.set(x * 0.65, 3.8 + boden(x) * 0.7, 6);
+  kamera.lookAt(x * 0.85, 1.2 + boden(x) * 0.5, -6);
+  renderer.render(scene, kamera);
+})();
+</script>
+</body>
+</html>
