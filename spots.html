@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spot-Finder | Moi-cy</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+body{margin:0;background:#050505;color:#f5f5f5;font-family:Arial,sans-serif}
+.sf{max-width:1400px;margin:0 auto;padding:30px 16px}
+.sf h1{font-size:clamp(34px,6vw,70px);margin:0 0 20px}
+.sf-bar{display:flex;flex-wrap:wrap;gap:8px}
+.sf-bar input,.sf-bar select,.sf-bar button{padding:13px;border:1px solid #333;background:#111;color:#fff;font-size:15px}
+.sf-bar button{background:#168cff;border-color:#168cff;font-weight:900;cursor:pointer}
+#status{color:#aaa;margin:14px 0}
+.sf-grid{display:grid;grid-template-columns:1fr 1.2fr;gap:16px}
+#liste{height:70vh;overflow:auto}
+#map{height:70vh;z-index:0}
+.spot{background:#111;border-left:4px solid #168cff;padding:14px;margin-bottom:10px;cursor:pointer}
+.spot img{width:100%;max-height:180px;object-fit:cover;margin-bottom:8px}
+.spot h3{margin:0 0 6px}.spot p{margin:4px 0;color:#bbb}.spot a{color:#168cff}
+@media(max-width:800px){.sf-grid{grid-template-columns:1fr}#map{height:45vh;order:-1}#liste{height:auto}}
+</style>
+</head>
+<body>
+<div id="site-header"></div>
+<main class="sf">
+  <h1>FIND YOUR SPOT</h1>
+  <form class="sf-bar" id="suche">
+    <input id="ort" placeholder="Stadt in Europa" required>
+    <select id="radius"><option value="10">10 km</option><option value="25">25 km</option><option value="50">50 km</option></select>
+    <button>SUCHEN</button>
+    <button type="button" id="hier">MEIN STANDORT</button>
+    <select id="sort"><option value="nah">Entfernung</option><option value="az">A bis Z</option><option value="za">Z bis A</option><option value="warm">Wärmste zuerst</option></select>
+    <input id="filter" placeholder="Ergebnisse filtern">
+  </form>
+  <div id="status">Gib eine Stadt ein.</div>
+  <div class="sf-grid"><div id="liste"></div><div id="map"></div></div>
+</main>
+<div id="site-footer"></div>
+<script src="script.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const map = L.map("map").setView([49.5, 9], 5);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap · Wetter: Open-Meteo" }).addTo(map);
+const marker = L.layerGroup().addTo(map);
+let spots = [], nr = 0;
+
+async function json(url, optionen) {
+  const r = await fetch(url, optionen);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+function km(a, b, c, d) { return L.latLng(a, b).distanceTo([c, d]) / 1000; }
+function wetterText(c) {
+  if (c === 0) return "☀️ klar";
+  if (c <= 3) return "⛅ bewölkt";
+  if (c <= 48) return "🌫️ Nebel";
+  if (c <= 67 || (c >= 80 && c <= 82)) return "🌧️ Regen";
+  if (c <= 86) return "❄️ Schnee";
+  return "⛈️ Gewitter";
+}
+function bild(t) {
+  if (t.wikimedia_commons && t.wikimedia_commons.startsWith("File:"))
+    return "https://commons.wikimedia.org/wiki/Special:FilePath/" + encodeURIComponent(t.wikimedia_commons.slice(5)) + "?width=500";
+  return /^https:\/\/.+\.(jpe?g|png|webp)$/i.test(t.image || "") ? t.image : null;
+}
+
+async function finde(lat, lon, name) {
+  const lauf = ++nr, r = $("radius").value * 1000, um = `(around:${r},${lat},${lon})`;
+  $("status").textContent = "Suche Plätze …";
+  spots = []; zeigen(); map.setView([lat, lon], 11);
+  try {
+    const q = `[out:json][timeout:60];(nwr["sport"~"skateboard"]${um};nwr["cycling"="pump_track"]${um};);out center tags;`;
+    const daten = await json("https://overpass-api.de/api/interpreter", { method: "POST", body: new URLSearchParams({ data: q }) });
+    if (lauf !== nr) return;
+    spots = daten.elements.filter(e => !(e.tags || {}).shop).map(e => {
+      const t = e.tags || {}, la = e.lat ?? e.center.lat, lo = e.lon ?? e.center.lon;
+      return {
+        lat: la, lon: lo, t,
+        name: t.name || (t.cycling === "pump_track" ? "Pumptrack" : "Skateplatz"),
+        strasse: [t["addr:street"], t["addr:housenumber"], t["addr:postcode"], t["addr:city"]].filter(Boolean).join(" "),
+        dist: km(lat, lon, la, lo)
+      };
+    });
+    $("status").textContent = spots.length + " Plätze rund um " + name;
+    zeigen();
+    wetter(lauf);
+  } catch (e) {
+    if (lauf === nr) $("status").textContent = "Der Kartendienst antwortet gerade nicht. Versuch es gleich noch einmal.";
+  }
+}
+
+async function wetter(lauf) {
+  for (let i = 0; i < spots.length; i += 100) {
+    const teil = spots.slice(i, i + 100);
+    try {
+      let d = await json(`https://api.open-meteo.com/v1/forecast?latitude=${teil.map(s => s.lat.toFixed(3))}&longitude=${teil.map(s => s.lon.toFixed(3))}&current=temperature_2m,weather_code`);
+      if (lauf !== nr) return;
+      d = Array.isArray(d) ? d : [d];
+      teil.forEach((s, n) => s.wetter = d[n].current);
+    } catch (e) { return; }
+  }
+  zeigen();
+}
+
+function neu(tag, text, eltern) {
+  const e = document.createElement(tag); e.textContent = text; eltern.appendChild(e); return e;
+}
+function zeigen() {
+  const f = $("filter").value.toLowerCase(), art = $("sort").value;
+  const temp = s => s.wetter ? s.wetter.temperature_2m : -99;
+  const sortiert = spots.filter(s => (s.name + " " + s.strasse).toLowerCase().includes(f)).sort((a, b) =>
+    art === "az" ? a.name.localeCompare(b.name, "de") :
+    art === "za" ? b.name.localeCompare(a.name, "de") :
+    art === "warm" ? temp(b) - temp(a) : a.dist - b.dist);
+  $("liste").textContent = ""; marker.clearLayers();
+  for (const s of sortiert) {
+    const k = neu("div", "", $("liste")); k.className = "spot";
+    const src = bild(s.t);
+    if (src) { const i = neu("img", "", k); i.src = src; i.alt = s.name; i.loading = "lazy"; i.onerror = () => i.remove(); }
+    neu("h3", s.name, k);
+    const adresse = neu("p", s.strasse || "📍 Antippen für die Straße", k);
+    neu("p", s.dist.toFixed(1) + " km" + (s.wetter ? ` · ${wetterText(s.wetter.weather_code)}, ${s.wetter.temperature_2m} °C` : ""), k);
+    if (s.t.surface) neu("p", "Belag: " + s.t.surface, k);
+    const a = neu("a", "Route planen", k);
+    a.href = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}`;
+    a.target = "_blank"; a.rel = "noopener";
+    const popup = document.createElement("b"); popup.textContent = s.name;
+    const m = L.circleMarker([s.lat, s.lon], { radius: 8, color: "#fff", fillColor: "#168cff", fillOpacity: 1 }).bindPopup(popup).addTo(marker);
+    m.on("click", () => k.scrollIntoView({ block: "nearest" }));
+    k.onclick = async () => {
+      map.setView([s.lat, s.lon], 16); m.openPopup();
+      if (s.strasse) return;
+      try {
+        const d = await json(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${s.lat}&lon=${s.lon}`);
+        const x = d.address || {};
+        s.strasse = [x.road, x.house_number, x.postcode, x.city || x.town || x.village].filter(Boolean).join(" ");
+        adresse.textContent = s.strasse || "Keine Straße eingetragen";
+      } catch (e) { adresse.textContent = "Straße gerade nicht abrufbar"; }
+    };
+  }
+}
+
+$("suche").onsubmit = async e => {
+  e.preventDefault();
+  $("status").textContent = "Suche Stadt …";
+  try {
+    const d = await json("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=" + encodeURIComponent($("ort").value));
+    if (!d.length) return $("status").textContent = "Stadt nicht gefunden.";
+    finde(+d[0].lat, +d[0].lon, d[0].display_name.split(",")[0]);
+  } catch (x) { $("status").textContent = "Die Ortssuche ist gerade nicht erreichbar."; }
+};
+$("hier").onclick = () => navigator.geolocation.getCurrentPosition(
+  p => finde(p.coords.latitude, p.coords.longitude, "deinem Standort"),
+  () => $("status").textContent = "Standort nicht freigegeben.");
+$("sort").onchange = $("filter").oninput = zeigen;
+</script>
+</body>
+</html>
