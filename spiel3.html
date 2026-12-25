@@ -3,309 +3,344 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Moi-cy Bowl Run</title>
+<title>Moi-cy Session</title>
 <link href="https://fonts.googleapis.com/css2?family=Sedgwick+Ave+Display&display=swap" rel="stylesheet">
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:#120c24;color:#fff;font-family:Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#140e28;color:#fff;font-family:Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{display:block}
-#hud{position:fixed;top:14px;left:18px;font-weight:900;font-size:22px;text-shadow:0 2px 6px #000}
-#trick{position:fixed;top:18%;width:100%;text-align:center;font:44px "Sedgwick Ave Display",cursive;text-shadow:3px 3px 0 #168cff}
-#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;text-align:center;background:rgba(10,6,24,.6)}
+#hud,#combo{position:fixed;font-weight:900;text-shadow:0 2px 6px #000;pointer-events:none}
+#hud{top:14px;left:18px;font-size:20px;line-height:1.5}
+#combo{bottom:110px;width:100%;text-align:center;font:30px "Sedgwick Ave Display",cursive}
+#tasten{position:fixed;bottom:12px;left:8px;right:8px;display:none;justify-content:space-between}
+#tasten div{display:flex;gap:6px}
+#tasten button{width:52px;height:52px;padding:0;border-radius:50%;background:rgba(22,140,255,.7)}
+@media (pointer:coarse){#tasten{display:flex}}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;text-align:center;background:rgba(12,8,28,.7)}
 #menu[hidden]{display:none}
-h1{margin:0;font:400 clamp(52px,12vw,120px)/1 "Sedgwick Ave Display",cursive;text-shadow:5px 5px 0 #168cff}
+h1{margin:0;font:400 clamp(50px,11vw,110px)/1 "Sedgwick Ave Display",cursive;text-shadow:5px 5px 0 #168cff}
 p{margin:0;line-height:1.7}
-button{padding:16px 40px;border:0;background:#168cff;color:#fff;font-weight:900;letter-spacing:2px;cursor:pointer}
+button{padding:15px 36px;border:0;background:#168cff;color:#fff;font-weight:900;cursor:pointer}
 a{color:#fff;font-size:13px}
 </style>
 </head>
 <body>
 <div id="hud"></div>
-<div id="trick"></div>
+<div id="combo"></div>
+<div id="tasten">
+  <div><button data-k="a">◀</button><button data-k="d">▶</button><button data-k="w">▲</button></div>
+  <div><button data-k="j">FLIP</button><button data-k="k">GRAB</button><button data-k="l">GRIND</button><button data-k=" ">OLLIE</button></div>
+</div>
 <div id="menu">
-  <h1 id="titel">Bowl Run</h1>
-  <p id="info">← → carven · ↑ Ollie<br>In der Luft: ↑ Kickflip · ↓ Shove-it<br>↓ am Boden: ducken<br>Handy: ziehen zum Lenken, hoch/runter wischen</p>
-  <button id="start">DROP IN</button>
+  <h1 id="titel">Session</h1>
+  <p id="info">W anschieben · A/D lenken und drehen · S bremsen<br>Leertaste Ollie · J Flip · K Grab · L Grind · M Manual<br>2 Minuten: Combos sammeln und M-O-I-C-Y finden</p>
+  <button id="start">SESSION STARTEN</button>
   <a href="index.html">Zurück zur Startseite</a>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-document.body.prepend(renderer.domElement);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const R = new THREE.WebGLRenderer({ antialias: true });
+R.setPixelRatio(Math.min(devicePixelRatio, 2));
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15;
+document.body.prepend(R.domElement);
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(65, 1, 0.1, 400);
+function groesse() {
+  R.setSize(innerWidth, innerHeight);
+  cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 82 : 65;
+  cam.updateProjectionMatrix();
+}
+addEventListener("resize", groesse); groesse();
 
 function textur(w, h, malen) {
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   malen(c.getContext("2d"));
-  return new THREE.CanvasTexture(c);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
 }
-
-const scene = new THREE.Scene();
 scene.background = textur(2, 256, g => {
   const v = g.createLinearGradient(0, 0, 0, 256);
-  v.addColorStop(0, "#161044"); v.addColorStop(0.3, "#7a2f7a"); v.addColorStop(0.46, "#ff8a4c"); v.addColorStop(0.6, "#35234a");
+  v.addColorStop(0, "#1b1450"); v.addColorStop(0.3, "#8a3a86"); v.addColorStop(0.5, "#ff9a55"); v.addColorStop(1, "#2a1c3c");
   g.fillStyle = v; g.fillRect(0, 0, 2, 256);
 });
-scene.fog = new THREE.Fog(0x8a4a6a, 40, 120);
-const kamera = new THREE.PerspectiveCamera(65, 1, 0.1, 300);
-function groesse() {
-  renderer.setSize(innerWidth, innerHeight);
-  kamera.aspect = innerWidth / innerHeight;
-  kamera.fov = kamera.aspect < 1 ? 80 : 65;
-  kamera.updateProjectionMatrix();
-}
-addEventListener("resize", groesse); groesse();
-
-scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x3a2430, 0.75));
-const sonne = new THREE.DirectionalLight(0xffc08a, 1);
-sonne.position.set(-12, 14, 6); sonne.castShadow = true;
-sonne.shadow.mapSize.set(1024, 1024);
-Object.assign(sonne.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16 });
+scene.fog = new THREE.Fog(0x8a4a70, 55, 150);
+scene.add(new THREE.HemisphereLight(0xc4d6ff, 0x50303a, 0.8));
+const sonne = new THREE.DirectionalLight(0xffc690, 1.3);
+sonne.position.set(-20, 30, 12); sonne.castShadow = true;
+sonne.shadow.mapSize.set(2048, 2048); sonne.shadow.bias = -0.0005;
+Object.assign(sonne.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, far: 100 });
 scene.add(sonne);
 
-const mat = (farbe, rau = 0.8, metall = 0) => new THREE.MeshStandardMaterial({ color: farbe, roughness: rau, metalness: metall });
-function teil(geo, m, x, y, z, eltern) {
-  const o = new THREE.Mesh(geo, m);
-  o.position.set(x, y, z); o.castShadow = true; eltern.add(o);
-  return o;
+const mat = (color, roughness = 0.7, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+function teil(geo, m, x, y, z, p = scene) {
+  const o = new THREE.Mesh(geo, m); o.position.set(x, y, z);
+  o.castShadow = o.receiveShadow = true; p.add(o); return o;
 }
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const zyl = (a, b, h) => new THREE.CylinderGeometry(a, b, h, 14);
+const kugel = r => new THREE.SphereGeometry(r, 16, 12);
 
-// Betonkanal mit runden Transitions
-const boden = x => Math.pow(Math.max(0, Math.abs(x) - 5), 2) * 0.17;
-const beton = textur(256, 256, g => {
-  g.fillStyle = "#96939b"; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 5000; i++) {
-    g.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,.1)" : "rgba(255,255,255,.1)";
-    g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-  }
-  g.fillStyle = "#55525c"; g.fillRect(0, 0, 256, 4); g.fillRect(0, 0, 3, 256);
-});
-beton.wrapS = beton.wrapT = THREE.RepeatWrapping;
-beton.repeat.set(4, 30);
-const flaeche = new THREE.PlaneGeometry(20, 180, 60, 1);
-flaeche.rotateX(-Math.PI / 2);
-const pos = flaeche.attributes.position;
-for (let i = 0; i < pos.count; i++) pos.setY(i, boden(pos.getX(i)));
-flaeche.computeVertexNormals();
-const bahn = new THREE.Mesh(flaeche, new THREE.MeshStandardMaterial({ map: beton, roughness: 0.9 }));
-bahn.position.z = -75; bahn.receiveShadow = true; scene.add(bahn);
-for (const s of [-1, 1]) {
-  teil(zyl(0.14, 0.14, 180), mat(0x168cff, 0.3, 0.6), s * 10, boden(10), -75, scene).rotation.x = Math.PI / 2;
-  teil(box(8, 0.2, 180), mat(0x4a4452), s * 14, boden(10) - 0.12, -75, scene);
+// Gelände: Transitions rundum + Funbox in der Mitte
+const kante = v => Math.min(6, Math.max(0, Math.abs(v) - 23));
+function H(x, z) {
+  const rampe = 0.12 * Math.max(kante(x), kante(z)) ** 2;
+  const funbox = Math.max(0, Math.min(1.5, (7 - Math.max(Math.abs(x), Math.abs(z))) * 0.45));
+  return rampe + funbox;
 }
+const beton = textur(512, 512, g => {
+  g.fillStyle = "#fff"; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 14000; i++) {
+    g.fillStyle = `rgba(0,0,0,${Math.random() * 0.13})`;
+    g.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+  }
+  g.strokeStyle = "rgba(0,0,0,.3)"; g.lineWidth = 3; g.strokeRect(0, 0, 512, 512);
+});
+beton.wrapS = beton.wrapT = THREE.RepeatWrapping; beton.repeat.set(10, 10);
+const geo = new THREE.PlaneGeometry(62, 62, 186, 186); geo.rotateX(-Math.PI / 2);
+const pos = geo.attributes.position, farben = [];
+for (let i = 0; i < pos.count; i++) {
+  const x = pos.getX(i), z = pos.getZ(i);
+  pos.setY(i, H(x, z));
+  const f = new THREE.Color(Math.max(kante(x), kante(z)) > 0 ? 0xc99a68 : Math.max(Math.abs(x), Math.abs(z)) < 7 ? 0x5f86b8 : 0x9a98a2);
+  farben.push(f.r, f.g, f.b);
+}
+geo.setAttribute("color", new THREE.Float32BufferAttribute(farben, 3));
+geo.computeVertexNormals();
+teil(geo, new THREE.MeshStandardMaterial({ map: beton, vertexColors: true, roughness: 0.75 }), 0, 0, 0).castShadow = false;
 
-// Deko: Graffiti, Flutlichter, Häuser
+// Graffiti-Wände, Coping, Skyline
+function graffiti(wort, farbe) {
+  return textur(1024, 256, g => {
+    g.fillStyle = "#2b2438"; g.fillRect(0, 0, 1024, 256);
+    for (let i = 0; i < 40; i++) {
+      g.fillStyle = `hsla(${Math.random() * 360},80%,60%,.35)`;
+      g.beginPath(); g.arc(Math.random() * 1024, Math.random() * 256, Math.random() * 45, 0, 7); g.fill();
+    }
+    g.font = "900 italic 150px Arial"; g.textAlign = "center";
+    g.lineJoin = "round"; g.lineWidth = 24; g.strokeStyle = "#000"; g.strokeText(wort, 512, 180);
+    g.fillStyle = farbe; g.fillText(wort, 512, 180);
+  });
+}
 const logo = new THREE.TextureLoader().load("moi-cy-graffiti.png");
-const deko = [];
-for (let i = 0; i < 16; i++) {
-  const s = i % 2 ? 1 : -1, g = new THREE.Group();
-  const h = 4 + Math.random() * 9;
-  teil(box(4, h, 7), mat(0x241b3a), s * 17, h / 2 + 3, 0, g);
-  if (i % 4 < 2) {
-    const t = teil(new THREE.PlaneGeometry(7, 2.5), new THREE.MeshBasicMaterial({ map: logo, transparent: true }), s * 12, 6, 0, g);
-    t.rotation.y = -s * Math.PI / 2; t.castShadow = false;
-  } else {
-    teil(zyl(0.1, 0.1, 6), mat(0x222222), s * 11, 7, 0, g);
-    teil(box(1, 0.35, 0.5), new THREE.MeshBasicMaterial({ color: 0xfff2c4 }), s * 10.7, 10, 0, g);
+[["MOI-CY", "#168cff"], ["OLD SCHOOL", "#ffd23f"], ["POOL & BOWL", "#ff4f7b"], ["KARLSRUHE", "#5dffb0"]].forEach((w, i) => {
+  const wand = new THREE.Group(); wand.rotation.y = i * Math.PI / 2; scene.add(wand);
+  const m = new THREE.MeshStandardMaterial({ map: graffiti(w[0], w[1]) });
+  for (const x of [-20.5, 20.5]) teil(new THREE.PlaneGeometry(20, 5), m, x, 6.8, -31, wand);
+  teil(new THREE.PlaneGeometry(20, 7), new THREE.MeshBasicMaterial({ map: logo, transparent: true }), 0, 8, -31, wand);
+  teil(new THREE.CylinderGeometry(0.14, 0.14, 58, 10), mat(0xd8dde6, 0.2, 0.9), 0, 4.34, -29, wand).rotation.z = Math.PI / 2;
+  for (let x = -45; x < 45; x += 9) {
+    const h = 8 + Math.random() * 18;
+    teil(box(7, h, 6), mat(0x221a3a), x, h / 2, -48, wand);
+    for (let n = 0; n < 6; n++) teil(box(0.7, 0.9, 0.1), new THREE.MeshBasicMaterial({ color: 0xffd98a }), x - 2.5 + Math.random() * 5, Math.random() * h, -44.9, wand);
   }
-  g.position.z = -i * 8; scene.add(g); deko.push(g);
-}
-
-// Skater: seitliche Stance auf dem Board
-const skater = new THREE.Group(), board = new THREE.Group(), fahrer = new THREE.Group();
-scene.add(skater); skater.add(board, fahrer);
-const griff = mat(0x111111, 1), blau = mat(0x168cff, 0.4), weiss = mat(0xf2f2f2);
-teil(box(0.48, 0.06, 1.25), blau, 0, 0.22, 0, board);
-teil(box(0.46, 0.012, 1.23), griff, 0, 0.257, 0, board);
-for (const s of [-1, 1]) {
-  teil(box(0.48, 0.055, 0.3), blau, 0, 0.27, s * 0.74, board).rotation.x = -s * 0.38;
-  teil(box(0.42, 0.07, 0.1), mat(0xbbbbbb, 0.3, 0.9), 0, 0.15, s * 0.45, board);
-  for (const r of [-1, 1]) teil(zyl(0.09, 0.09, 0.1), weiss, r * 0.24, 0.09, s * 0.45, board).rotation.z = Math.PI / 2;
-}
-const hose = mat(0x2d3b5c), haut = mat(0xd99c74), shirt = mat(0x1b1b1f);
-const beine = [-1, 1].map(s => {
-  const b = teil(zyl(0.13, 0.1, 0.8), hose, 0, 0.67, s * 0.32, fahrer);
-  b.rotation.x = -s * 0.22;
-  teil(box(0.4, 0.14, 0.2), weiss, 0, 0.34, s * 0.42, fahrer);
-  return b;
 });
-const oben = new THREE.Group(); fahrer.add(oben);
-teil(zyl(0.3, 0.23, 0.75), shirt, 0, 1.45, 0, oben);
-teil(box(0.02, 0.2, 0.3), blau, 0.29, 1.55, 0, oben);
-for (const s of [-1, 1]) teil(zyl(0.08, 0.07, 0.75), haut, 0, 1.53, s * 0.53, oben).rotation.x = -s * 1.2;
-teil(new THREE.SphereGeometry(0.22, 18, 14), haut, 0, 2.06, 0, oben);
-teil(new THREE.SphereGeometry(0.235, 18, 10, 0, 7, 0, 1.4), blau, 0, 2.1, 0, oben);
-teil(box(0.22, 0.04, 0.24), blau, -0.24, 2.14, 0, oben);
 
-// Hindernisse
-function bauen(art) {
-  const g = new THREE.Group();
-  if (art === "huette") {
-    teil(zyl(0.05, 0.35, 0.8), mat(0xff6a13), 0, 0.4, 0, g);
-    teil(zyl(0.17, 0.22, 0.18), weiss, 0, 0.42, 0, g);
-  } else if (art === "rail") {
-    teil(zyl(0.08, 0.08, 8), mat(0xffd23f, 0.25, 0.8), 0, 0.6, 0, g).rotation.x = Math.PI / 2;
-    for (const z of [-3.5, 0, 3.5]) teil(box(0.1, 0.6, 0.1), griff, 0, 0.3, z, g);
-  } else if (art === "kicker") {
-    teil(box(2, 0.12, 1.8), mat(0xc58b4e), 0, 0.3, 0, g).rotation.x = 0.33;
-  } else if (art === "schranke") {
-    teil(box(3, 0.45, 0.2), mat(0xe8334a), 0, 1.85, 0, g);
-    for (const s of [-1.5, 1.5]) teil(box(0.14, 2, 0.14), weiss, s, 1, 0, g);
-  } else {
-    teil(new THREE.TorusGeometry(0.28, 0.13, 10, 20), mat(0xffd23f, 0.3, 0.6), 0, 0.8, 0, g);
-  }
-  return g;
+// Rails und Ledges
+const rails = [[-17, -12, -17, 10, 0.9], [17, -10, 17, 12, 0.9], [-9, 16, 9, 16, 0.8], [-9, -16, 9, -16, 1.2], [-3, 0, 3, 0, 2.3]];
+for (const [x1, z1, x2, z2, y] of rails) {
+  const l = Math.hypot(x2 - x1, z2 - z1), g = new THREE.Group();
+  g.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2); g.rotation.y = Math.atan2(x2 - x1, z2 - z1); scene.add(g);
+  teil(box(0.16, 0.14, l), mat(0xffd23f, 0.2, 0.8), 0, y, 0, g);
+  for (const s of [-0.45, 0, 0.45]) teil(box(0.14, y, 0.14), mat(0x222228), 0, y / 2, s * l, g);
 }
 
-let dinge = [], x = 0, ziel = 0, hoehe = 0, vy = 0, duck = 0, tempo = 0, weg = 0, extra = 0, welle = 0;
-let laeuft = false, trick = null, meldung = 0, best = 0;
-const taste = {};
-try { best = +localStorage.getItem("moicyBowl") || 0; } catch (e) {}
+// Sammelbuchstaben
+const buchstaben = [..."MOICY"].map((b, i) => {
+  const t = textur(128, 128, g => {
+    g.font = "900 100px Arial"; g.textAlign = "center"; g.lineWidth = 14; g.strokeText(b, 64, 100);
+    g.fillStyle = "#ffe34d"; g.fillText(b, 64, 100);
+  });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t })); s.scale.set(1.6, 1.6, 1);
+  const [x, y, z] = [[-17, 2.4, 0], [0, 3.8, 0], [17, 2.4, 4], [0, 3, 16], [-28, 7, -8]][i];
+  s.position.set(x, y, z); scene.add(s); return s;
+});
 
-function zeige(text, p) { extra += p; $("trick").textContent = text + " +" + p; meldung = 1.2; }
+// Skater mit Gelenken
+const skater = new THREE.Group(), board = new THREE.Group(), koerper = new THREE.Group();
+scene.add(skater); skater.add(board, koerper);
+const blau = mat(0x168cff, 0.35), weiss = mat(0xf4f4f4), haut = mat(0xd99c74), hose = mat(0x34466e), shirt = mat(0x17171c);
+teil(box(0.46, 0.06, 1.2), blau, 0, 0.21, 0, board);
+teil(box(0.44, 0.012, 1.18), mat(0x0c0c0c, 1), 0, 0.247, 0, board);
+for (const s of [-1, 1]) {
+  teil(box(0.46, 0.055, 0.28), blau, 0, 0.26, s * 0.71, board).rotation.x = -s * 0.4;
+  teil(box(0.42, 0.07, 0.1), mat(0xbbbbbb, 0.25, 0.9), 0, 0.14, s * 0.43, board);
+  for (const r of [-0.23, 0.23]) teil(new THREE.CylinderGeometry(0.09, 0.09, 0.1, 14), weiss, r, 0.09, s * 0.43, board).rotation.z = Math.PI / 2;
+}
+const glied = (m, r) => teil(new THREE.CylinderGeometry(r, r * 0.85, 1, 12), m, 0, 0, 0, koerper);
+function setze(o, a, b) {
+  const d = b.clone().sub(a);
+  o.position.copy(a).addScaledVector(d, 0.5); o.scale.y = d.length();
+  o.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
+}
+const seiten = [-1, 1].map(s => ({
+  s, ober: glied(hose, 0.14), unter: glied(hose, 0.11), arm: glied(shirt, 0.09), hand: glied(haut, 0.07),
+  knie: teil(kugel(0.12), hose, 0, 0, 0, koerper), ellbogen: teil(kugel(0.085), haut, 0, 0, 0, koerper),
+  schuh: teil(box(0.4, 0.13, 0.21), weiss, 0, 0.32, s * 0.38, koerper)
+}));
+const rumpf = glied(shirt, 0.27), becken = teil(kugel(0.22), hose, 0, 0, 0, koerper);
+const kopf = new THREE.Group(); koerper.add(kopf);
+teil(kugel(0.21), haut, 0, 0, 0, kopf);
+teil(new THREE.SphereGeometry(0.23, 16, 10, 0, 7, 0, 1.35), blau, 0, 0.04, 0, kopf);
+teil(box(0.24, 0.04, 0.22), blau, -0.23, 0.08, 0, kopf);
+function pose(duck, grab) {
+  const hy = 1.2 - duck * 0.5, huefte = V(0, hy, 0), brust = V(duck * 0.25, hy + 0.65 - duck * 0.08, 0);
+  setze(rumpf, huefte, brust); becken.position.copy(huefte); kopf.position.set(brust.x + 0.03, brust.y + 0.33, 0);
+  for (const t of seiten) {
+    const fuss = V(0, 0.36, t.s * 0.38), knie = V(0.12 + duck * 0.28, (hy + 0.36) / 2, t.s * (0.34 + duck * 0.12));
+    setze(t.ober, huefte, knie); setze(t.unter, knie, fuss); t.knie.position.copy(knie);
+    const schulter = V(brust.x, brust.y - 0.08, t.s * 0.25);
+    let ell = V(0.1, brust.y - 0.25, t.s * 0.62), hand = V(0.18, brust.y - 0.3 + duck * 0.2, t.s * 0.95);
+    if (grab && t.s < 0) { ell = V(0.45, hy, -0.35); hand = V(0.26, 0.4, -0.1); }
+    setze(t.arm, schulter, ell); setze(t.hand, ell, hand); t.ellbogen.position.copy(ell);
+  }
+}
+
+const funken = Array.from({ length: 40 }, () => teil(box(0.06, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: 0xffc23d }), 0, -9, 0));
+
+let s, laeuft = false, best = 0;
+const taste = {};
+try { best = +localStorage.getItem("moicySession") || 0; } catch (e) {}
 function neu() {
-  dinge.forEach(o => scene.remove(o.g)); dinge = [];
-  x = ziel = hoehe = vy = duck = weg = extra = welle = 0; tempo = 15; trick = null;
-  board.rotation.set(0, 0, 0); skater.rotation.set(0, 0, 0);
-  $("menu").hidden = true; laeuft = true;
+  s = { x: 0, y: 0, z: 23, a: Math.PI, v: 10, vx: 0, vy: 0, vz: 0, luft: false, rail: null, steig: 0,
+        trick: null, grab: 0, dreh: 0, punkte: 0, combo: 0, mal: 0, namen: [], pause: 0, sturz: 0, zeit: 120, grindWunsch: 0, manual: false };
+  buchstaben.forEach(b => b.visible = true);
+  board.rotation.set(0, 0, 0); $("menu").hidden = true; laeuft = true;
 }
 $("start").onclick = e => { e.target.blur(); neu(); };
 
-function ende() {
-  laeuft = false;
-  const p = Math.floor(weg + extra);
-  best = Math.max(best, p);
-  try { localStorage.setItem("moicyBowl", best); } catch (e) {}
-  skater.rotation.z = 1.2;
-  $("titel").textContent = "Slam!";
-  $("info").textContent = "Punkte: " + p + " · Rekord: " + best;
-  $("start").textContent = "NOCHMAL";
-  $("menu").hidden = false;
+function trick(name, p) { s.combo += p; s.mal++; s.namen.push(name); s.pause = 0; }
+function bail() { s.sturz = 1.3; s.combo = s.mal = 0; s.namen = []; s.trick = null; s.v = 0; s.grab = 0; board.rotation.set(0, 0, 0); }
+function abspringen(vy) {
+  s.luft = true; s.vy = vy; s.dreh = 0;
+  s.vx = Math.sin(s.a) * s.v; s.vz = Math.cos(s.a) * s.v;
 }
-
-function hoch() {
-  if (!laeuft) return;
-  if (hoehe === 0 || vy === 0) { vy = 8.5; duck = 0; }
-  else if (!trick) trick = { name: "Kickflip", achse: "z", t: 0, p: 100 };
-}
-function runter() {
-  if (!laeuft) return;
-  if (hoehe > 0 && vy !== 0) { if (!trick) trick = { name: "Shove-it", achse: "y", t: 0, p: 80 }; }
-  else duck = 0.7;
-}
-addEventListener("keydown", e => {
-  if (!laeuft) return;
-  if (e.key.startsWith("Arrow") || e.key === " ") e.preventDefault();
-  taste[e.key] = true;
-  if (e.repeat) return;
-  if (e.key === "ArrowUp" || e.key === " ") hoch();
-  if (e.key === "ArrowDown") runter();
-});
-addEventListener("keyup", e => taste[e.key] = false);
-let finger = null;
-addEventListener("pointerdown", e => finger = { x: e.clientX, y: e.clientY, lx: e.clientX, fertig: false });
-addEventListener("pointermove", e => {
-  if (!finger) return;
-  ziel += (e.clientX - finger.lx) / innerWidth * 24; finger.lx = e.clientX;
-  const dy = e.clientY - finger.y;
-  if (!finger.fertig && Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(e.clientX - finger.x)) {
-    finger.fertig = true; dy < 0 ? hoch() : runter();
+function druck(k) {
+  if (!laeuft || s.sturz > 0) return;
+  if (k === " " && (!s.luft || s.rail)) { const r = s.rail; s.rail = null; if (!r) trick("Ollie", 50); abspringen(7.5); }
+  if (k === "j" && s.luft && !s.rail && !s.trick) {
+    const links = taste.a;
+    s.trick = { t: 0, name: links ? "Heelflip" : "Kickflip", richtung: links ? -1 : 1 };
   }
-});
-addEventListener("pointerup", () => finger = null);
-addEventListener("pointercancel", () => finger = null);
-
-function spawn() {
-  const arten = ["huette", "huette", "rail", "kicker", "schranke"];
-  const art = arten[Math.floor(Math.random() * arten.length)];
-  const ox = Math.random() * 10 - 5;
-  const dazu = (a, px, z) => {
-    const g = bauen(a); g.position.set(px, boden(px), z); scene.add(g);
-    dinge.push({ art: a, g });
-  };
-  dazu(art, ox, -100);
-  if (Math.random() < 0.6) dazu("huette", ox > 0 ? ox - 4.5 : ox + 4.5, -100);
-  const mx = Math.random() * 14 - 7;
-  for (let i = 0; i < 4; i++) dazu("rolle", mx, -110 - i * 2);
+  if (k === "l") s.grindWunsch = 0.35;
 }
+function taster(k, an) { if (an && !taste[k]) { taste[k] = true; druck(k); } else if (!an) taste[k] = false; }
+const pfeile = { arrowup: "w", arrowdown: "s", arrowleft: "a", arrowright: "d" };
+for (const art of ["keydown", "keyup"]) addEventListener(art, e => {
+  if (!laeuft) return;
+  e.preventDefault();
+  const k = e.key.toLowerCase(); taster(pfeile[k] || k, art === "keydown");
+});
+document.querySelectorAll("#tasten button").forEach(b => {
+  b.onpointerdown = () => taster(b.dataset.k, true);
+  b.onpointerup = b.onpointerleave = b.onpointercancel = () => taster(b.dataset.k, false);
+});
 
 function update(dt) {
-  tempo = Math.min(34, tempo + dt * 0.35);
-  const s = tempo * dt;
-  weg += s; welle -= s;
-  if (welle <= 0) { spawn(); welle = 22; }
-  ziel += ((taste.ArrowRight ? 1 : 0) - (taste.ArrowLeft ? 1 : 0)) * 13 * dt;
-  ziel = Math.max(-9, Math.min(9, ziel));
-  const alt = x;
-  x += (ziel - x) * Math.min(1, dt * 8);
-  duck = Math.max(0, duck - dt);
-  if (hoehe > 0 || vy > 0) {
-    hoehe += vy * dt; vy -= 22 * dt;
-    if (hoehe <= 0) {
-      hoehe = vy = 0;
-      if (trick) return ende();
+  s.zeit -= dt; s.grindWunsch -= dt;
+  const lenk = (taste.a ? 1 : 0) - (taste.d ? 1 : 0);
+  if (s.sturz > 0) s.sturz -= dt;
+  else if (s.rail) {
+    const { r, richtung } = s.rail, [x1, z1, x2, z2, y] = r;
+    const l = Math.hypot(x2 - x1, z2 - z1);
+    s.rail.t += richtung * s.v * dt / l;
+    const t = s.rail.t;
+    s.x = x1 + (x2 - x1) * t; s.z = z1 + (z2 - z1) * t; s.y = y - 0.05;
+    s.combo += 150 * dt;
+    if (t < 0 || t > 1) { s.rail = null; abspringen(3); }
+  } else if (s.luft) {
+    s.a += lenk * 6.5 * dt; s.dreh += Math.abs(lenk) * 6.5 * dt;
+    s.x += s.vx * dt; s.z += s.vz * dt; s.y += s.vy * dt; s.vy -= 18 * dt;
+    if (taste.k) s.grab += dt;
+    if (s.grindWunsch > 0 && s.vy < 2 && !s.trick) for (const r of rails) {
+      const [x1, z1, x2, z2, y] = r, dx = x2 - x1, dz = z2 - z1;
+      const t = ((s.x - x1) * dx + (s.z - z1) * dz) / (dx * dx + dz * dz);
+      if (t < 0 || t > 1 || Math.hypot(s.x - x1 - dx * t, s.z - z1 - dz * t) > 1.3 || s.y < y - 0.7 || s.y > y + 1.5) continue;
+      const richtung = s.vx * dx + s.vz * dz >= 0 ? 1 : -1;
+      s.rail = { r, t, richtung }; s.a = Math.atan2(dx * richtung, dz * richtung);
+      s.v = Math.max(9, Math.hypot(s.vx, s.vz)); s.grindWunsch = 0; trick("50-50 Grind", 200);
+      break;
     }
-  }
-  if (trick) {
-    trick.t += dt / 0.45;
-    board.rotation[trick.achse] = Math.min(1, trick.t) * Math.PI * 2;
-    if (trick.t >= 1) { board.rotation[trick.achse] = 0; zeige(trick.name, trick.p); trick = null; }
-  }
-  let grind = false;
-  for (const o of dinge) {
-    o.g.position.z += s;
-    if (o.art === "rolle") o.g.rotation.y += dt * 5;
-    const dx = Math.abs(o.g.position.x - x), dz = Math.abs(o.g.position.z);
-    if (o.art === "rail") {
-      if (dz < 4 && dx < 0.7) {
-        if (hoehe < 0.35) return ende();
-        if (vy <= 0 && hoehe < 0.75) {
-          hoehe = 0.55; vy = 0; grind = true; extra += 80 * dt;
-          if (!o.genutzt) { o.genutzt = true; zeige("50-50 Grind", 50); }
-          if (trick) return ende();
-        }
+    const h = H(s.x, s.z);
+    if (!s.rail && s.y <= h && s.vy <= 0) {
+      s.y = h; s.luft = false; s.steig = 0;
+      const tempo = Math.hypot(s.vx, s.vz), flug = Math.atan2(s.vx, s.vz);
+      if (s.trick || (tempo > 3 && Math.abs(Math.sin(s.a - flug)) > 0.65)) bail();
+      else {
+        const grad = Math.floor((s.dreh + 0.5) / Math.PI) * 180;
+        if (grad) trick(grad + "°", grad * 2);
+        if (s.grab > 0.2) trick("Indy Grab", Math.round(s.grab * 400));
+        s.a = flug; s.v = Math.max(tempo, 6); s.grab = 0;
       }
-    } else if (dz < 0.7 && !o.genutzt) {
-      if (o.art === "rolle" && dx < 0.8 && hoehe < 1.8) { o.genutzt = true; o.g.visible = false; extra += 25; }
-      if (o.art === "huette" && dx < 0.55 && hoehe < 0.6) return ende();
-      if (o.art === "schranke" && dx < 1.6 && (duck === 0 || hoehe > 0.2)) return ende();
-      if (o.art === "kicker" && dx < 1.2 && hoehe < 0.4) { o.genutzt = true; vy = 12; hoehe = 0.1; zeige("Big Air", 60); }
     }
+  } else {
+    s.a += lenk * 2.8 * dt;
+    const fx = Math.sin(s.a), fz = Math.cos(s.a);
+    if (taste.w) s.v += 9 * dt;
+    s.v -= (taste.s ? 14 : 0.6) * dt;
+    s.v -= (H(s.x + fx * 0.3, s.z + fz * 0.3) - H(s.x - fx * 0.3, s.z - fz * 0.3)) / 0.6 * 13 * dt;
+    if (s.v < 0) { if (taste.s) s.v = 0; else { s.v = -s.v; s.a += Math.PI; } }
+    s.v = Math.min(s.v, 19);
+    s.x += Math.sin(s.a) * s.v * dt; s.z += Math.cos(s.a) * s.v * dt;
+    const h = H(s.x, s.z), steig = (h - s.y) / Math.max(dt, 0.001);
+    const raus = Math.abs(s.x) > Math.abs(s.z) ? Math.sin(s.a) * Math.sign(s.x) : Math.cos(s.a) * Math.sign(s.z);
+    if (Math.max(kante(s.x), kante(s.z)) > 5.6 && raus > 0.2) {
+      // Vert: über die Coping hinaus in die Luft
+      abspringen(s.v * raus * 0.8 + 3);
+      if (Math.abs(s.x) > Math.abs(s.z)) s.vx = -Math.sign(s.x) * 2.5; else s.vz = -Math.sign(s.z) * 2.5;
+      s.y = h;
+    } else if (s.steig > 2 && steig < s.steig - 3) abspringen(s.steig);
+    else { s.y = h; s.steig = steig; }
+    s.manual = !!taste.m && s.v > 2;
+    if (s.manual) { if (!s.namen.includes("Manual")) trick("Manual", 100); s.combo += 40 * dt; }
+    else if (s.mal && (s.pause += dt) > 0.6) { s.punkte += Math.round(s.combo) * s.mal; s.combo = s.mal = 0; s.namen = []; }
   }
-  // Grind vorbei: wieder herunterfallen
-  if (!grind && vy === 0 && hoehe > 0) vy = -0.1;
-  dinge = dinge.filter(o => {
-    if (o.g.position.z < 12) return true;
-    scene.remove(o.g); return false;
+  s.x = Math.max(-30, Math.min(30, s.x)); s.z = Math.max(-30, Math.min(30, s.z));
+  if (s.trick) {
+    s.trick.t += dt / 0.42;
+    board.rotation.z = Math.min(1, s.trick.t) * Math.PI * 2 * s.trick.richtung;
+    if (s.trick.t >= 1) { board.rotation.z = 0; trick(s.trick.name, 300); s.trick = null; }
+  }
+  buchstaben.forEach(b => {
+    if (b.visible && b.position.distanceTo(V(s.x, s.y + 1.2, s.z)) < 2) {
+      b.visible = false; s.punkte += 1000;
+      if (buchstaben.every(c => !c.visible)) s.punkte += 10000;
+    }
   });
-  for (const g of deko) { g.position.z += s; if (g.position.z > 12) g.position.z -= 128; }
-  beton.offset.y += s / 6;
-
-  skater.position.set(x, boden(x) + hoehe, 0);
-  skater.rotation.z = Math.atan(Math.sign(x) * 0.34 * Math.max(0, Math.abs(x) - 5));
-  skater.rotation.y = -(x - alt) / Math.max(dt, 0.001) * 0.025;
-  const k = duck > 0 ? 0.45 : hoehe > 0 ? 0.75 : 1;
-  beine.forEach(b => { b.scale.y = k; b.position.y = 0.28 + 0.39 * k; });
-  oben.position.y = -(1 - k) * 0.78;
+  if (s.zeit <= 0) {
+    laeuft = false; for (const k in taste) taste[k] = false;
+    s.punkte += Math.round(s.combo) * s.mal;
+    best = Math.max(best, s.punkte);
+    try { localStorage.setItem("moicySession", best); } catch (e) {}
+    $("titel").textContent = "Time!"; $("info").textContent = "Punkte: " + s.punkte + " · Rekord: " + best;
+    $("start").textContent = "NOCHMAL"; $("menu").hidden = false;
+  }
 }
 
-const uhr = new THREE.Clock();
+neu(); laeuft = false; $("menu").hidden = false;
+const uhr = new THREE.Clock(), blick = V(0, 1, 0);
+let richtung = Math.PI, nr = 0;
+cam.position.set(0, 7, 32);
 (function schleife() {
   requestAnimationFrame(schleife);
-  const dt = Math.min(uhr.getDelta(), 0.05);
-  if (laeuft) {
-    update(dt);
-    meldung -= dt;
-    if (meldung <= 0) $("trick").textContent = "";
-    $("hud").textContent = "Punkte " + Math.floor(weg + extra);
-  }
-  kamera.position.set(x * 0.65, 3.8 + boden(x) * 0.7, 6);
-  kamera.lookAt(x * 0.85, 1.2 + boden(x) * 0.5, -6);
-  renderer.render(scene, kamera);
+  const dt = Math.min(uhr.getDelta(), 0.033);
+  if (laeuft) update(dt);
+  skater.position.set(s.x, s.y, s.z);
+  skater.rotation.order = "YXZ"; skater.rotation.y = s.a;
+  const fx = Math.sin(s.a), fz = Math.cos(s.a);
+  skater.rotation.x = s.luft || s.rail ? 0 : -Math.atan((H(s.x + fx * 0.4, s.z + fz * 0.4) - H(s.x - fx * 0.4, s.z - fz * 0.4)) / 0.8) - (s.manual ? 0.25 : 0);
+  skater.rotation.z = s.sturz > 0 ? 1.35 : 0;
+  pose(s.luft ? 0.7 : s.rail ? 0.45 : taste[" "] ? 0.6 : 0.2, s.luft && taste.k);
+  if (s.rail) { const f = funken[nr++ % 40]; f.position.set(s.x, s.y + 0.1, s.z); f.userData.v = V(Math.random() * 6 - 3, Math.random() * 4, Math.random() * 6 - 3); }
+  for (const f of funken) if (f.userData.v) { f.userData.v.y -= 15 * dt; f.position.addScaledVector(f.userData.v, dt); }
+  // Kamera folgt weich und bleibt im Park
+  if (!s.luft) richtung += Math.atan2(Math.sin(s.a - richtung), Math.cos(s.a - richtung)) * Math.min(1, dt * 3);
+  const begrenzt = v => Math.max(-27, Math.min(27, v));
+  const kx = begrenzt(s.x - Math.sin(richtung) * 7), kz = begrenzt(s.z - Math.cos(richtung) * 7);
+  cam.position.lerp(V(kx, Math.max(s.y + 3.2, H(kx, kz) + 2.5), kz), Math.min(1, dt * 5));
+  blick.lerp(V(s.x, s.y + 1.2, s.z), Math.min(1, dt * 10)); cam.lookAt(blick);
+  $("hud").innerHTML = `${s.punkte} Punkte<br>${Math.floor(Math.max(0, s.zeit) / 60)}:${String(Math.floor(Math.max(0, s.zeit) % 60)).padStart(2, "0")}<br>` + buchstaben.map((b, i) => b.visible ? "·" : "MOICY"[i]).join(" ");
+  $("combo").textContent = s.sturz > 0 ? "BAIL!" : s.mal ? `${s.namen.slice(-4).join(" + ")}  |  ${Math.round(s.combo)} × ${s.mal}` : "";
+  R.render(scene, cam);
 })();
 </script>
 </body>
