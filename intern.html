@@ -3,114 +3,343 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moi-cy Intern</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1801 // ACCESS</title>
 
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Orbitron:wght@400;600;800&display=swap');
+
 * {
-  box-sizing: border-box;
+    box-sizing: border-box;
 }
 
 body {
-  margin: 0;
-  min-height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background: #050505;
-  color: white;
-  font-family: Arial, sans-serif;
+    margin: 0;
+    min-height: 100vh;
+    background: #030609;
+    color: #dce8f5;
+    font-family: 'Space Mono', monospace;
+    overflow: hidden;
 }
 
-.container {
-  width: 90%;
-  max-width: 380px;
-  text-align: center;
-  background: #111;
-  padding: 35px 25px;
-  border: 1px solid #222;
+canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+}
+
+.screen {
+    position: relative;
+    z-index: 2;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.panel {
+    width: 100%;
+    max-width: 430px;
+    padding: 38px 30px;
+    background: rgba(5, 13, 23, .91);
+    border: 1px solid rgba(50, 145, 255, .3);
+    box-shadow: 0 0 70px rgba(0, 100, 255, .08);
+    text-align: center;
+    backdrop-filter: blur(15px);
+    animation: appear 1.2s ease;
+}
+
+@keyframes appear {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.logo {
+    font-family: 'Orbitron', sans-serif;
+    color: #168cff;
+    font-size: 13px;
+    letter-spacing: 7px;
+    margin-bottom: 48px;
+}
+
+.status {
+    font-size: 10px;
+    color: #5c7896;
+    letter-spacing: 3px;
+    margin-bottom: 15px;
 }
 
 h1 {
-  color: #168cff;
-  margin-bottom: 10px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 27px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    margin: 0 0 12px;
 }
 
-p {
-  color: #aaa;
+.subtitle {
+    color: #71859c;
+    font-size: 11px;
+    line-height: 1.8;
+    margin-bottom: 35px;
 }
 
 input {
-  width: 100%;
-  padding: 14px;
-  margin: 20px 0 12px;
-  background: #050505;
-  border: 1px solid #333;
-  color: white;
-  font-size: 16px;
-  text-align: center;
+    width: 100%;
+    padding: 17px;
+    background: #050b12;
+    border: 1px solid #20354c;
+    outline: none;
+    color: #168cff;
+    font-family: 'Space Mono', monospace;
+    font-size: 18px;
+    letter-spacing: 6px;
+    text-align: center;
+    transition: .3s;
+}
+
+input:focus {
+    border-color: #168cff;
+    box-shadow: 0 0 20px rgba(22,140,255,.12);
 }
 
 button {
-  width: 100%;
-  padding: 14px;
-  background: #168cff;
-  color: white;
-  border: none;
-  font-weight: bold;
-  cursor: pointer;
+    width: 100%;
+    margin-top: 13px;
+    padding: 16px;
+    border: 1px solid #168cff;
+    background: #0876d8;
+    color: white;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    letter-spacing: 3px;
+    cursor: pointer;
+    transition: .3s;
 }
 
 button:hover {
-  background: #006bd6;
+    background: #168cff;
+    box-shadow: 0 0 25px rgba(22,140,255,.3);
 }
 
-#erfolg {
-  display: none;
-  font-size: 22px;
-  color: #168cff;
-  margin-top: 25px;
+.error {
+    height: 18px;
+    color: #ff5151;
+    font-size: 10px;
+    margin-top: 15px;
+    opacity: 0;
 }
 
-#fehler {
-  color: #ff4545;
-  display: none;
+.footer {
+    color: #34495e;
+    font-size: 9px;
+    letter-spacing: 2px;
+    margin-top: 35px;
+}
+
+#reveal {
+    display: none;
+    width: 100%;
+    max-width: 650px;
+    text-align: center;
+    animation: appear 2s ease;
+}
+
+.big {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(35px, 8vw, 75px);
+    color: #168cff;
+    letter-spacing: 8px;
+    text-shadow: 0 0 35px rgba(22,140,255,.45);
+}
+
+.message {
+    color: #8ca4bd;
+    font-size: 12px;
+    line-height: 2.2;
+    margin: 30px auto;
+    max-width: 430px;
+}
+
+.line {
+    width: 70px;
+    height: 1px;
+    background: #168cff;
+    margin: 30px auto;
+    box-shadow: 0 0 15px #168cff;
+}
+
+#final {
+    display: none;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 15px;
+    color: white;
+    letter-spacing: 3px;
+    line-height: 2.2;
+    animation: appear 2s ease;
+}
+
+#final button {
+    max-width: 220px;
+}
+
+@media(max-width:480px) {
+    .panel { padding: 30px 20px; }
+    h1 { font-size: 22px; }
 }
 </style>
 </head>
 
 <body>
 
-<div class="container" id="login">
-  <h1>Moi-cy Intern</h1>
-  <p>Bitte Zugangscode eingeben.</p>
+<canvas id="stars"></canvas>
 
-  <input
-    type="password"
-    id="code"
-    placeholder="Zugangscode"
-  >
+<div class="screen">
 
-  <button onclick="pruefen()">FREISCHALTEN</button>
+    <div class="panel" id="login">
 
-  <p id="fehler">Falscher Code!</p>
-</div>
+        <div class="logo">MOI-CY</div>
 
-<div class="container" id="erfolg">
-  <h1>Wow!</h1>
-  <p>Wow, du hast es geschafft! 🎉</p>
+        <div class="status">CONNECTION ESTABLISHED</div>
+
+        <h1>UNBEKANNT</h1>
+
+        <div class="subtitle">
+            Dieser Bereich ist nicht öffentlich zugänglich.<br>
+            Eine Autorisierung ist erforderlich.
+        </div>
+
+        <input
+            type="password"
+            id="code"
+            placeholder="•••••••••"
+            autocomplete="off"
+            maxlength="30"
+        >
+
+        <button onclick="pruefen()">VERBINDEN</button>
+
+        <div class="error" id="error">
+            ZUGRIFF VERWEIGERT
+        </div>
+
+        <div class="footer">
+            CONNECTION ID // 1801
+        </div>
+
+    </div>
+
+    <div id="reveal">
+
+        <div class="status">ACCESS GRANTED</div>
+
+        <div class="big">1801</div>
+
+        <div class="line"></div>
+
+        <div class="message" id="typing"></div>
+
+        <div id="final">
+            DU BIST JETZT HIER.
+            <br>
+            <button onclick="weiter()">WEITER</button>
+        </div>
+
+    </div>
+
 </div>
 
 <script>
-function pruefen() {
-  const code = document.getElementById("code").value;
+const canvas = document.getElementById("stars");
+const ctx = canvas.getContext("2d");
 
-  if (code === "180111mwm") {
-    document.getElementById("login").style.display = "none";
-    document.getElementById("erfolg").style.display = "block";
-  } else {
-    document.getElementById("fehler").style.display = "block";
-  }
+let stars = [];
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    stars = [];
+
+    for (let i = 0; i < 140; i++) {
+        stars.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: Math.random() * 1.5,
+            a: Math.random(),
+            s: Math.random() * .008 + .002
+        });
+    }
+}
+
+function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    for (const star of stars) {
+        star.a += star.s;
+
+        const opacity = .25 + Math.abs(Math.sin(star.a)) * .65;
+
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(80,165,255,${opacity})`;
+        ctx.fill();
+    }
+
+    requestAnimationFrame(animate);
+}
+
+window.addEventListener("resize", resize);
+resize();
+animate();
+
+function pruefen() {
+    const code = document.getElementById("code").value;
+
+    if (code === "180111mwm") {
+        document.getElementById("login").style.display = "none";
+
+        document.getElementById("reveal").style.display = "block";
+
+        const text =
+            "Du hast einen Ort gefunden, den nicht jeder kennt. " +
+            "Manche Dinge beginnen mit einer einfachen Entscheidung. " +
+            "Vielleicht ist das hier erst der Anfang.";
+
+        let i = 0;
+
+        function schreiben() {
+            if (i < text.length) {
+                document.getElementById("typing").textContent += text.charAt(i);
+                i++;
+                setTimeout(schreiben, 38);
+            } else {
+                document.getElementById("final").style.display = "block";
+            }
+        }
+
+        setTimeout(schreiben, 800);
+
+    } else {
+        document.getElementById("error").style.opacity = "1";
+        document.getElementById("code").value = "";
+        document.getElementById("code").focus();
+    }
+}
+
+document.getElementById("code").addEventListener("keydown", function(e) {
+    if (e.key === "Enter") pruefen();
+});
+
+function weiter() {
+    document.getElementById("typing").textContent =
+        "Wow, du hast es geschafft!";
+
+    document.getElementById("final").innerHTML =
+        "WILLKOMMEN.<br>1801 // MOI-CY";
 }
 </script>
 
