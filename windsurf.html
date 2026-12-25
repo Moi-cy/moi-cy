@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windsurf-Karte | Moi-cy</title>
+<link href="https://fonts.googleapis.com/css2?family=Sedgwick+Ave+Display&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+body{margin:0;background:#050505;color:#f5f5f5;font-family:Arial,sans-serif}
+header,.bar,main{padding:12px 16px}
+header a{display:inline-flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font:46px "Sedgwick Ave Display",cursive}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input,select,button{padding:12px;background:#111;color:#fff;border:1px solid #333;font-weight:700}
+button{background:#168cff;cursor:pointer}
+#zeit{flex:1 1 220px}
+main{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+#map{height:68vh}
+#liste{max-height:68vh;overflow:auto}
+.spot{background:#111;border-left:6px solid;padding:12px;margin-bottom:8px;cursor:pointer;line-height:1.6}
+.pfeil{display:inline-block;font-weight:900}
+@media(max-width:800px){main{grid-template-columns:1fr}#map{height:55vh}}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html">
+    <svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true">
+      <path d="M27 4 C47 14 47 32 28 40 Z" fill="#168cff" stroke="#fff" stroke-width="2"/>
+      <path d="M26 3 L27 45 M15 27 L40 30" stroke="#fff" stroke-width="2.5" fill="none"/>
+      <path d="M8 45 Q27 52 48 43" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>
+    </svg>Moi-cy Windsurf
+  </a>
+</header>
+<form class="bar" id="suche">
+  <input id="ort" type="search" placeholder="Ort in Europa">
+  <button>SUCHEN</button>
+  <select id="level"><option value="8,16">Anfänger</option><option value="13,26" selected>Fortgeschritten</option><option value="20,35">Profi</option></select>
+  <button type="button" id="mehr">MEHR SPOTS HIER</button>
+  <input id="zeit" type="range" min="0" max="72" step="3" value="0">
+  <b id="wann">Jetzt</b>
+</form>
+<div class="bar" id="status">Lade Winddaten …</div>
+<main><div id="map"></div><div id="liste"></div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const map = L.map("map").setView([48, 8], 4);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap · Wind: Open-Meteo" }).addTo(map);
+const ebene = L.layerGroup().addTo(map);
+let spots = [
+  ["Tarifa",36.05,-5.65],["St. Peter-Ording",54.31,8.60],["Fehmarn Gold",54.44,11.13],["Rügen Suhrendorf",54.46,13.14],
+  ["Brouwersdam",51.76,3.85],["Klitmøller",57.04,8.48],["Hvide Sande",56.00,8.12],["Leucate La Franqui",42.94,3.05],
+  ["Hyères Almanarre",43.06,6.12],["Torbole, Gardasee",45.87,10.87],["Silvaplana",46.45,9.79],["Podersdorf",47.86,16.82],
+  ["Walchensee",47.59,11.33],["Jastarnia, Hel",54.70,18.67],["Vassiliki",38.63,20.61],["Prasonisi",35.89,27.76],
+  ["Guincho",38.73,-9.47],["Sotavento",28.13,-14.24],["Pozo Izquierdo",27.83,-15.42]
+].map(([name, lat, lon]) => ({ name, lat, lon }));
+let mitte = null;
+
+const holen = async (url, o) => { const r = await fetch(url, o); if (!r.ok) throw new Error(r.status); return r.json(); };
+const stunde = s => s.h.time.findIndex(t => t * 1000 > Date.now() - 3600000) + Number($("zeit").value);
+const zeitText = t => new Date(t * 1000).toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+function urteil(kn, boe) {
+  const [min, max] = $("level").value.split(",").map(Number);
+  if (kn > max || boe > max + 12) return ["#e8334a", "Zu stark", 1];
+  if (kn >= min) return ["#2ecc71", "Gut", 3];
+  if (kn >= min - 3) return ["#ffd23f", "Grenzwertig", 2];
+  return ["#777", "Flaute", 0];
+}
+async function wind(liste) {
+  for (let i = 0; i < liste.length; i += 100) {
+    const teil = liste.slice(i, i + 100);
+    const d = await holen(`https://api.open-meteo.com/v1/forecast?latitude=${teil.map(s => s.lat)}&longitude=${teil.map(s => s.lon)}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,is_day&wind_speed_unit=kn&timeformat=unixtime&forecast_days=4`);
+    [].concat(d).forEach((x, n) => teil[n].h = x.hourly);
+  }
+}
+function zeigen() {
+  ebene.clearLayers(); $("liste").textContent = "";
+  const daten = spots.filter(s => s.h).map(s => {
+    const i = stunde(s), h = s.h, kn = Math.round(h.wind_speed_10m[i]), boe = Math.round(h.wind_gusts_10m[i]);
+    const [min, max] = $("level").value.split(",").map(Number);
+    const j = h.time.findIndex((t, n) => t * 1000 > Date.now() && h.is_day[n] && h.wind_speed_10m[n] >= min && h.wind_speed_10m[n] <= max);
+    return { s, i, kn, boe, u: urteil(kn, boe), naechst: j < 0 ? "in den nächsten Tagen nichts Passendes" : zeitText(h.time[j]) };
+  });
+  daten.sort((a, b) => mitte ? mitte.distanceTo([a.s.lat, a.s.lon]) - mitte.distanceTo([b.s.lat, b.s.lon]) : b.u[2] - a.u[2] || b.kn - a.kn);
+  if (daten.length) $("wann").textContent = $("zeit").value === "0" ? "Jetzt" : zeitText(daten[0].s.h.time[daten[0].i]);
+  for (const d of daten) {
+    const inhalt = document.createElement("div");
+    const kopf = document.createElement("b"); kopf.textContent = d.s.name; inhalt.appendChild(kopf);
+    inhalt.insertAdjacentHTML("beforeend", `<br>${d.u[1]}: ${d.kn} kn, Böen ${d.boe} kn
+      <span class="pfeil" style="transform:rotate(${d.s.h.wind_direction_10m[d.i] + 180}deg)">↑</span>
+      <br>Luft ${d.s.h.temperature_2m[d.i]} °C<br>Nächstes Fenster: ${d.naechst}
+      <br><a style="color:#168cff" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${d.s.lat},${d.s.lon}">Route</a>`);
+    const m = L.circleMarker([d.s.lat, d.s.lon], { radius: 10, color: "#fff", weight: 2, fillColor: d.u[0], fillOpacity: 1 })
+      .bindPopup(`<div>${inhalt.innerHTML}</div>`).addTo(ebene);
+    const k = inhalt.cloneNode(true); k.className = "spot"; k.style.borderColor = d.u[0];
+    k.onclick = () => { map.setView([d.s.lat, d.s.lon], 11); m.openPopup(); };
+    $("liste").appendChild(k);
+  }
+}
+async function laden(liste) {
+  try {
+    await wind(liste); zeigen();
+    $("status").textContent = "🟢 gut · 🟡 grenzwertig · ⚪ Flaute · 🔴 zu stark. Nur Vorhersage: Vor Ort Windrichtung (ablandig!), Warnungen und Regeln prüfen.";
+  } catch (e) { $("status").textContent = "Winddaten gerade nicht erreichbar."; }
+}
+$("zeit").oninput = $("level").onchange = zeigen;
+$("suche").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const g = await holen("https://photon.komoot.io/api/?limit=1&lang=de&bbox=-25,27,45,72&q=" + encodeURIComponent($("ort").value));
+    if (!g.features.length) return $("status").textContent = "Ort nicht gefunden.";
+    const [lon, lat] = g.features[0].geometry.coordinates;
+    mitte = L.latLng(lat, lon); map.setView(mitte, 8); zeigen();
+  } catch (x) { $("status").textContent = "Ortssuche gerade nicht erreichbar."; }
+};
+$("mehr").onclick = async () => {
+  if (map.getZoom() < 7) return $("status").textContent = "Bitte erst näher heranzoomen.";
+  $("status").textContent = "Suche weitere Spots …";
+  const b = map.getBounds(), box = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].join(",");
+  try {
+    const d = await holen("https://overpass-api.de/api/interpreter", { method: "POST",
+      body: new URLSearchParams({ data: `[out:json][timeout:60];nwr["sport"~"windsurfing"](${box});out center tags 100;` }) });
+    const neu = d.elements.filter(x => !x.tags.shop).map(x => ({ name: (x.tags.name || "Windsurf-Spot").replace(/[<>&]/g, ""), lat: x.lat ?? x.center.lat, lon: x.lon ?? x.center.lon }))
+      .filter(n => !spots.some(s => Math.abs(s.lat - n.lat) < 0.01 && Math.abs(s.lon - n.lon) < 0.01));
+    if (!neu.length) return $("status").textContent = "Hier sind keine weiteren Spots eingetragen.";
+    spots = spots.concat(neu); mitte = map.getCenter(); laden(neu);
+  } catch (e) { $("status").textContent = "Spot-Suche gerade nicht erreichbar."; }
+};
+laden(spots);
+</script>
+</body>
+</html>
