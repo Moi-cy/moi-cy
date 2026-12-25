@@ -1,117 +1,323 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Moi-cy Park Builder</title>
 <style>
-#bauen button.an{outline:3px solid #ffe600;transform:translateY(-4px)}
-#bearbeiten{width:100%;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+html,body{margin:0;height:100%;overflow:hidden;background:#9cc4ee;font-family:Arial,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+.leiste{position:fixed;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#oben{top:8px}#bauen,#touch{bottom:10px}
+#bearbeiten{width:100%;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+button{padding:11px 13px;border:0;border-radius:8px;background:#111c;color:#fff;font-weight:900;cursor:pointer}
+button.an{background:#168cff;outline:3px solid #ffe600}
+#info{position:fixed;top:62px;width:100%;text-align:center;font-weight:900;text-shadow:0 2px 5px #000;pointer-events:none;line-height:1.6}
+[hidden]{display:none!important}
+#touch{display:none}@media(pointer:coarse){#touch{display:flex}}
 </style>
+</head>
+<body>
+<div id="oben" class="leiste">
+  <button id="modus"></button><button id="code">Park-Code</button><button id="leer">Alles löschen</button>
+  <button onclick="location.href='index.html'">Startseite</button>
+</div>
+<div id="info">Lädt …</div>
+<div id="bauen" class="leiste"><div id="bearbeiten"></div></div>
+<div id="touch" class="leiste">
+  <button data-k="a">◀</button><button data-k="d">▶</button><button data-k="w">PUSH</button>
+  <button data-k=" ">OLLIE</button><button data-k="j">FLIP</button><button data-k="k">GRAB</button><button data-k="l">GRIND</button>
+</div>
 <script>
-// ---------- Neue Bauteile ----------
-Object.assign(TEILE, {
+// Zeigt Fehler direkt auf der Seite an
+window.onerror = (m, q, z) => { document.getElementById("info").textContent = "Fehler: " + m + " (Zeile " + z + ")"; };
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const R = new THREE.WebGLRenderer({ antialias: true });
+R.setPixelRatio(Math.min(devicePixelRatio, 2));
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+R.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.prepend(R.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9cc4ee);
+scene.fog = new THREE.Fog(0x9cc4ee, 150, 420);
+const cam = new THREE.PerspectiveCamera(65, 1, 0.5, 600);
+function groesse() { R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
+addEventListener("resize", groesse); groesse();
+scene.add(new THREE.HemisphereLight(0xdcebff, 0x6a5a48, 0.75));
+const sonne = new THREE.DirectionalLight(0xffe2bd, 1.2);
+sonne.castShadow = true; sonne.shadow.mapSize.set(2048, 2048); sonne.shadow.bias = -0.0005;
+Object.assign(sonne.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, far: 200 });
+scene.add(sonne, sonne.target);
+
+function beton(wdh) {
+  const c = document.createElement("canvas"); c.width = c.height = 512;
+  const g = c.getContext("2d");
+  g.fillStyle = "#eee"; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 18000; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.15})`; g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); }
+  g.strokeStyle = "rgba(0,0,0,.3)"; g.lineWidth = 3; g.strokeRect(0, 0, 512, 512);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(wdh, wdh); t.anisotropy = 8;
+  return t;
+}
+const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...o });
+const rampenMat = mat(0xb9b6b0, { map: beton(2), side: THREE.DoubleSide });
+const metall = mat(0xd7dde5, { metalness: 0.85, roughness: 0.25 });
+function teil(geo, m, x, y, z, p = scene) {
+  const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o;
+}
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const zyl = (a, b, h) => new THREE.CylinderGeometry(a, b, h, 16);
+
+teil(new THREE.PlaneGeometry(200, 200), mat(0x8d8b88, { map: beton(32) }), 0, 0, 0).rotation.x = -Math.PI / 2;
+teil(box(700, 1, 700), mat(0x5d7a45), 0, -0.6, 0);
+for (let i = 0; i < 140; i++) {
+  const a = i / 140 * Math.PI * 2, r = 138 + Math.random() * 40, x = Math.cos(a) * r, z = Math.sin(a) * r;
+  teil(zyl(0.4, 0.6, 4), mat(0x5a3d28), x, 2, z);
+  teil(new THREE.IcosahedronGeometry(3 + Math.random() * 2, 1), mat(0x35653a, { flatShading: true }), x, 6, z);
+}
+teil(box(46, 10, 1), mat(0x26222e), 0, 5, -104);
+const logo = new THREE.TextureLoader().load("moi-cy-graffiti.png");
+teil(new THREE.PlaneGeometry(27, 9.6), new THREE.MeshBasicMaterial({ map: logo, transparent: true }), 0, 5, -103.4).castShadow = false;
+
+// Bauteile: w = Breite, l = Länge, h = Höhenprofil
+const TEILE = {
+  q: { name: "Quarterpipe", w: 12, l: 5, h: (u, v) => 3.2 * ((v + 2.5) / 5) ** 2 },
+  m: { name: "Megarampe", w: 10, l: 14, h: (u, v) => 6 * ((v + 7) / 14) ** 2 },
   s: { name: "Schräge", w: 8, l: 6, h: (u, v) => 2.2 * (v + 3) / 6 },
+  k: { name: "Kicker", w: 4, l: 4, h: (u, v) => 1.4 * (v + 2) / 4 },
   p: { name: "Spine", w: 10, l: 8, h: (u, v) => 2.6 * (1 - Math.abs(v) / 4) ** 2 },
+  f: { name: "Funbox", w: 10, l: 10, h: (u, v) => Math.max(0, Math.min(1.5, (5 - Math.max(Math.abs(u), Math.abs(v))) * 0.6)) },
   y: { name: "Pyramide", w: 14, l: 14, h: (u, v) => Math.max(0, 2.5 - Math.max(Math.abs(u), Math.abs(v)) * 0.36) },
-  m: { name: "Megarampe", w: 10, l: 14, h: (u, v) => 6 * ((v + 7) / 14) ** 2 }
-});
-for (const k of ["s", "p", "y", "m"]) werkzeug(k, TEILE[k].name);
-document.querySelectorAll('[data-w="dreh"],[data-w="weg"]').forEach(b => b.remove());
-
-// ---------- Doppelt so große Fläche ----------
-boden.geometry = new THREE.PlaneGeometry(200, 200);
-boden.material.map.repeat.set(32, 32);
-scene.children.forEach(o => { if (o.isMesh && !objekte.includes(o)) { o.position.x *= 2; o.position.z *= 2; } });
-scene.fog.near = 150; scene.fog.far = 420;
-scene.add(sonne.target);
-fahren = (0, eval)("(" + fahren.toString().replace(/49/g, "99") + ")");
-
-// ---------- Schräg fliegen ----------
-const kipp = new THREE.Group(); kipp.add(board, koerper); skater.add(kipp);
-let neigung = 0;
-const basisFahren = fahren;
-fahren = function (dt) {
-  const amBoden = !s.luft && !s.rail, vyVorher = s.vy;
-  basisFahren(dt);
-  if (amBoden && s.luft) {
-    const fx = Math.sin(s.a), fz = Math.cos(s.a), px = s.x - fx * 0.3, pz = s.z - fz * 0.3;
-    const gx = (hoeheBei(px + 0.2, pz) - hoeheBei(px - 0.2, pz)) / 0.4;
-    const gz = (hoeheBei(px, pz + 0.2) - hoeheBei(px, pz - 0.2)) / 0.4;
-    const steil = Math.hypot(gx, gz), nx = gx / (steil || 1), nz = gz / (steil || 1);
-    const hinein = fx * nx + fz * nz, winkel = Math.atan(steil);
-    neigung = winkel * Math.max(0, hinein);
-    if (steil > 0.8 && hinein > 0.2) {
-      // Vert: seitlicher Schwung bleibt, so fliegst du im Bogen
-      s.vy = s.v * hinein * Math.sin(winkel) + 2;
-      s.vx = (fx - hinein * nx) * s.v - nx * 2;
-      s.vz = (fz - hinein * nz) * s.v - nz * 2;
-    }
-  }
-  if (s.luft && !s.rail && !taste.a && !taste.d) {
-    let d = Math.atan2(s.vx, s.vz) - s.a;
-    d = Math.atan2(Math.sin(d), Math.cos(d));
-    s.a += d * Math.min(1, dt * 4);
-  }
-  if (!amBoden && !s.luft) s.v = Math.max(s.v, -vyVorher * 0.7);
-  neigung *= s.luft ? Math.pow(0.3, dt) : 0;
-  kipp.rotation.x = -neigung;
-  sonne.position.set(s.x - 40, 60, s.z + 25); sonne.target.position.set(s.x, 0, s.z);
+  b: { name: "Bowl", w: 20, l: 20, h: (u, v) => { const d = Math.hypot(u, v); return d < 3 || d > 10 ? 0 : d <= 8 ? 3 * ((d - 3) / 5) ** 2 : 3 * (10 - d) / 2; } },
+  r: { name: "Rail", rail: 10, y: 0.9 },
+  l: { name: "Ledge", rail: 8, y: 0.7 }
 };
+const start = () => [["q",0,-34,2],["q",0,34,0],["f",0,0,0],["r",-12,0,0],["l",12,4,0],["b",32,-24,0],["k",-20,14,2],["m",-45,-30,2],["y",40,30,0],["p",-35,30,0]].map(([t,x,z,r]) => ({t,x,z,r}));
+const gueltig = p => Array.isArray(p) && p.every(e => e && TEILE[e.t] && isFinite(e.x) && isFinite(e.z) && isFinite(e.r));
+let park = start(), objekte = [], rails = [], sel = null, marke = null;
+let bauModus = false, wahl = "q", drehung = 0;
+try { const p = JSON.parse(localStorage.getItem("moicyPark")); if (gueltig(p)) park = p; } catch (e) {}
 
-// ---------- Editor ----------
-let sel = null, marke = null, ziehen = false;
-const verlauf = [];
-const merken = () => verlauf.push(JSON.stringify(park));
-const geist = new THREE.Mesh(new THREE.BoxGeometry(1, 0.1, 1), new THREE.MeshBasicMaterial({ color: 0x168cff, transparent: true, opacity: 0.45 }));
-geist.visible = false; scene.add(geist);
-
+function lokal(e, x, z) {
+  const a = e.r * Math.PI / 2, dx = x - e.x, dz = z - e.z;
+  return [dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)];
+}
+function welt(e, u, v) {
+  const a = e.r * Math.PI / 2;
+  return [e.x + u * Math.cos(a) + v * Math.sin(a), e.z - u * Math.sin(a) + v * Math.cos(a)];
+}
+function hoeheBei(x, z) {
+  let h = 0;
+  for (const e of park) {
+    const T = TEILE[e.t]; if (!T.h) continue;
+    const [u, v] = lokal(e, x, z);
+    if (Math.abs(u) <= T.w / 2 && Math.abs(v) <= T.l / 2) h = Math.max(h, T.h(u, v));
+  }
+  return h;
+}
 function markieren() {
   if (marke) scene.remove(marke);
   marke = null;
   const i = park.indexOf(sel);
   if (bauModus && i >= 0) { marke = new THREE.BoxHelper(objekte[i], 0xffe600); scene.add(marke); }
 }
-const basisAufbauen = aufbauen;
-aufbauen = function () { basisAufbauen(); markieren(); };
-const basisModus = modus;
-modus = function (b) { basisModus(b); geist.visible = false; markieren(); };
+function aufbauen() {
+  objekte.forEach(o => { scene.remove(o); o.traverse(m => m.geometry && m.geometry.dispose()); });
+  objekte = []; rails = [];
+  for (const e of park) {
+    const T = TEILE[e.t], g = new THREE.Group();
+    g.position.set(e.x, 0, e.z); g.rotation.y = e.r * Math.PI / 2; scene.add(g); objekte.push(g);
+    const kante = (u1, v1, u2, v2, y) => rails.push([...welt(e, u1, v1), ...welt(e, u2, v2), y]);
+    if (e.t === "b") {
+      const profil = [3, 4, 5, 6, 7, 8, 10].map(d => new THREE.Vector2(d, T.h(d, 0) + 0.02));
+      teil(new THREE.LatheGeometry(profil, 64), rampenMat, 0, 0, 0, g);
+      teil(new THREE.TorusGeometry(8, 0.13, 8, 64), metall, 0, 3, 0, g).rotation.x = Math.PI / 2;
+    } else if (T.h) {
+      const geo = new THREE.BoxGeometry(T.w, 1, T.l, 28, 1, 28), p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) > 0 ? T.h(p.getX(i), p.getZ(i)) + 0.02 : 0);
+      geo.computeVertexNormals();
+      teil(geo, rampenMat, 0, 0, 0, g);
+      if (e.t === "q" || e.t === "m") {
+        const y = T.h(0, T.l / 2);
+        teil(zyl(0.13, 0.13, T.w), metall, 0, y, T.l / 2, g).rotation.z = Math.PI / 2;
+        kante(-T.w / 2, T.l / 2, T.w / 2, T.l / 2, y + 0.05);
+      }
+    } else {
+      const L = T.rail;
+      if (e.t === "r") {
+        teil(box(0.16, 0.14, L), metall, 0, T.y, 0, g);
+        for (const s of [-0.45, 0, 0.45]) teil(box(0.14, T.y, 0.14), mat(0x222222), 0, T.y / 2, s * L, g);
+      } else {
+        teil(box(1, T.y, L), rampenMat, 0, T.y / 2, 0, g);
+        teil(box(1.04, 0.08, L), mat(0x168cff, { metalness: 0.6 }), 0, T.y, 0, g);
+      }
+      kante(0, -L / 2, 0, L / 2, T.y + 0.07);
+    }
+  }
+  markieren();
+  try { localStorage.setItem("moicyPark", JSON.stringify(park)); } catch (e) {}
+}
 
+// Skater
+const skater = new THREE.Group(), kipp = new THREE.Group(), board = new THREE.Group(), koerper = new THREE.Group();
+scene.add(skater); skater.add(kipp); kipp.add(board, koerper);
+const blau = mat(0x168cff), haut = mat(0xd99c74), hose = mat(0x2f4268), weiss = mat(0xf4f4f4);
+teil(box(0.46, 0.06, 1.3), blau, 0, 0.21, 0, board);
+teil(box(0.44, 0.02, 1.25), mat(0x0c0c0c), 0, 0.25, 0, board);
+for (const z of [-0.45, 0.45]) for (const x of [-0.23, 0.23]) teil(zyl(0.09, 0.09, 0.1), weiss, x, 0.09, z, board).rotation.z = Math.PI / 2;
+for (const d of [-1, 1]) {
+  teil(zyl(0.14, 0.11, 0.85), hose, 0, 0.72, d * 0.3, koerper).rotation.x = -d * 0.25;
+  teil(box(0.4, 0.14, 0.22), weiss, 0, 0.33, d * 0.42, koerper);
+  teil(zyl(0.08, 0.06, 0.75), haut, 0.05, 1.55, d * 0.55, koerper).rotation.x = -d * 1.1;
+}
+teil(zyl(0.3, 0.24, 0.78), mat(0x17171c), 0, 1.5, 0, koerper);
+teil(new THREE.SphereGeometry(0.22, 18, 14), haut, 0, 2.12, 0, koerper);
+teil(new THREE.SphereGeometry(0.24, 18, 10, 0, 7, 0, 1.4), blau, 0, 2.15, 0, koerper);
+
+// Fahrphysik
+const s = {}, taste = {}, fokus = V(0, 0, 0);
+let punkte = 0, combo = 0, mal = 0, text = "", warte = 0, neigung = 0, zoom = 90, blick = Math.PI;
+function reset() {
+  Object.assign(s, { x: 0, y: 0, z: 22, a: Math.PI, v: 8, vx: 0, vy: 0, vz: 0, luft: false, rail: null, steig: 0, flip: 0, dreh: 0, grind: 0, sturz: 0 });
+  s.y = hoeheBei(s.x, s.z); combo = mal = neigung = 0; text = ""; board.rotation.z = 0; blick = s.a;
+}
+function trick(n, p) { combo += p; mal++; text = n; warte = 0; }
+function absprung(vy) { s.luft = true; s.vy = vy; s.vx = Math.sin(s.a) * s.v; s.vz = Math.cos(s.a) * s.v; s.dreh = 0; }
+function bail() { s.sturz = 1.2; s.v = 0; s.flip = 0; combo = mal = 0; board.rotation.z = 0; }
+
+// Abheben von einer Rampe: in der Schräge fliegt man schräg
+function rampensprung(fx, fz) {
+  const px = s.x - fx * 0.3, pz = s.z - fz * 0.3;
+  const gx = (hoeheBei(px + 0.2, pz) - hoeheBei(px - 0.2, pz)) / 0.4;
+  const gz = (hoeheBei(px, pz + 0.2) - hoeheBei(px, pz - 0.2)) / 0.4;
+  const steil = Math.hypot(gx, gz), nx = gx / (steil || 1), nz = gz / (steil || 1);
+  const hinein = fx * nx + fz * nz, winkel = Math.atan(steil);
+  absprung(s.steig);
+  neigung = winkel * Math.max(0, hinein);
+  if (steil > 0.8 && hinein > 0.2) {
+    s.vy = s.v * hinein * Math.sin(winkel) + 2;
+    s.vx = (fx - hinein * nx) * s.v - nx * 2;
+    s.vz = (fz - hinein * nz) * s.v - nz * 2;
+  }
+}
+
+function fahren(dt) {
+  const lenk = (taste.a ? 1 : 0) - (taste.d ? 1 : 0);
+  s.grind -= dt;
+  if (s.sturz > 0) { s.sturz -= dt; return; }
+  if (s.rail) {
+    const [x1, z1, x2, z2, y] = s.rail.r;
+    s.rail.t += s.rail.dir * s.v * dt / Math.hypot(x2 - x1, z2 - z1);
+    const t = s.rail.t;
+    s.x = x1 + (x2 - x1) * t; s.z = z1 + (z2 - z1) * t; s.y = y - 0.07; combo += 150 * dt;
+    if (t < 0 || t > 1) { s.rail = null; absprung(3); }
+  } else if (s.luft) {
+    s.a += lenk * 6 * dt; s.dreh += lenk * 6 * dt;
+    if (!lenk) {
+      const d = Math.atan2(s.vx, s.vz) - s.a;
+      s.a += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 4);
+    }
+    const nx = s.x + s.vx * dt, nz = s.z + s.vz * dt;
+    if (hoeheBei(nx, nz) - s.y > 0.8) s.vx = s.vz = 0; else { s.x = nx; s.z = nz; }
+    s.y += s.vy * dt; s.vy -= 18 * dt;
+    if (taste.k) combo += 250 * dt;
+    if (s.grind > 0 && !s.flip) for (const r of rails) {
+      const [x1, z1, x2, z2, y] = r, dx = x2 - x1, dz = z2 - z1;
+      const t = ((s.x - x1) * dx + (s.z - z1) * dz) / (dx * dx + dz * dz);
+      if (t < 0 || t > 1 || Math.hypot(s.x - x1 - dx * t, s.z - z1 - dz * t) > 1.5 || Math.abs(s.y - y) > 1.4) continue;
+      const dir = s.vx * dx + s.vz * dz >= 0 ? 1 : -1;
+      s.rail = { r, t, dir }; s.a = Math.atan2(dx * dir, dz * dir); s.v = Math.max(9, s.v); s.grind = neigung = 0;
+      trick("50-50 Grind", 200); break;
+    }
+    const h = hoeheBei(s.x, s.z);
+    if (!s.rail && s.vy <= 0 && s.y <= h) {
+      const fall = -s.vy, tempo = Math.hypot(s.vx, s.vz), flug = Math.atan2(s.vx, s.vz);
+      s.y = h; s.luft = false; s.steig = 0;
+      if (s.flip || (tempo > 3.5 && Math.abs(Math.sin(s.a - flug)) > 0.7)) return bail();
+      const grad = Math.floor((Math.abs(s.dreh) + 0.5) / Math.PI) * 180;
+      if (grad) trick(grad + "°", grad * 2);
+      if (tempo > 0.5) s.a = flug;
+      s.v = Math.max(tempo, 5, fall * 0.7);
+    }
+  } else {
+    s.a += lenk * 2.7 * dt;
+    const fx = Math.sin(s.a), fz = Math.cos(s.a);
+    if (taste.w) s.v += 10 * dt;
+    s.v -= (taste.s ? 15 : 0.6) * dt;
+    s.v -= (hoeheBei(s.x + fx * 0.3, s.z + fz * 0.3) - s.y) / 0.3 * 11 * dt;
+    if (s.v < 0) { if (taste.s) s.v = 0; else { s.v = -s.v; s.a += Math.PI; return; } }
+    s.v = Math.min(s.v, 20);
+    const nx = s.x + fx * s.v * dt, nz = s.z + fz * s.v * dt, h = hoeheBei(nx, nz);
+    if (h - s.y > 1) { s.a += Math.PI; s.v *= 0.4; s.steig = 0; }
+    else if (s.steig > 1.5 && h < s.y + s.steig * dt - 0.15) rampensprung(fx, fz);
+    else { s.steig = (h - s.y) / dt; s.x = nx; s.z = nz; s.y = h; }
+    if (!s.luft && mal && (warte += dt) > 0.8) { punkte += Math.round(combo) * mal; combo = mal = 0; }
+  }
+  s.x = Math.max(-99, Math.min(99, s.x)); s.z = Math.max(-99, Math.min(99, s.z));
+  if (s.flip) {
+    s.flip += dt / 0.42; board.rotation.z = Math.min(1, s.flip) * Math.PI * 2;
+    if (s.flip >= 1) { s.flip = 0; board.rotation.z = 0; trick("Kickflip", 300); }
+  }
+}
+
+// Editor
+const verlauf = [];
+const merken = () => verlauf.push(JSON.stringify(park));
+const raster = v => Math.max(-96, Math.min(96, Math.round(v)));
+const geist = new THREE.Mesh(box(1, 0.1, 1), new THREE.MeshBasicMaterial({ color: 0x168cff, transparent: true, opacity: 0.45 }));
+geist.visible = false; scene.add(geist);
+const strahl = new THREE.Raycaster(), ebene = new THREE.Plane(V(0, 1, 0), 0);
 function bodenPunkt(e) {
   strahl.setFromCamera({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 }, cam);
   return strahl.ray.intersectPlane(ebene, V(0, 0, 0));
 }
 function teilBei(p) {
   return [...park].reverse().find(t => {
-    const T = TEILE[t.t], a = t.r * Math.PI / 2, dx = p.x - t.x, dz = p.z - t.z;
-    const u = dx * Math.cos(a) - dz * Math.sin(a), v = dx * Math.sin(a) + dz * Math.cos(a);
+    const T = TEILE[t.t], [u, v] = lokal(t, p.x, p.z);
     return Math.abs(u) <= (T.w || 2) / 2 && Math.abs(v) <= (T.l || T.rail) / 2;
   });
 }
-const raster = v => Math.max(-96, Math.min(96, Math.round(v)));
+let zeiger = null;
 R.domElement.addEventListener("pointerdown", e => {
   const p = bauModus && bodenPunkt(e);
-  ziehen = !!p && !!sel && teilBei(p) === sel;
-  if (ziehen) merken();
+  zeiger = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, ziehen: !!p && !!sel && teilBei(p) === sel, gemerkt: false };
+  R.domElement.setPointerCapture(e.pointerId);
 });
 R.domElement.addEventListener("pointermove", e => {
-  const p = bauModus && bodenPunkt(e);
-  if (!p) return;
-  if (ziehen) { e.stopPropagation(); sel.x = raster(p.x); sel.z = raster(p.z); aufbauen(); return; }
-  const T = TEILE[wahl];
-  geist.visible = !zeiger && !teilBei(p);
-  geist.scale.set(T.w || 1, 1, T.l || T.rail);
-  geist.rotation.y = drehung * Math.PI / 2;
-  geist.position.set(raster(p.x), 0.1, raster(p.z));
+  if (!bauModus) return;
+  const p = bodenPunkt(e);
+  if (zeiger) {
+    if (Math.hypot(e.clientX - zeiger.x, e.clientY - zeiger.y) < 8) return;
+    if (zeiger.ziehen && p) {
+      if (!zeiger.gemerkt) { merken(); zeiger.gemerkt = true; }
+      sel.x = raster(p.x); sel.z = raster(p.z); aufbauen();
+    } else {
+      fokus.x -= (e.clientX - zeiger.lx) * zoom / 700; fokus.z -= (e.clientY - zeiger.ly) * zoom / 700;
+    }
+    zeiger.lx = e.clientX; zeiger.ly = e.clientY; geist.visible = false;
+  } else if (p) {
+    const T = TEILE[wahl];
+    geist.visible = !teilBei(p);
+    geist.scale.set(T.w || 1, 1, T.l || T.rail);
+    geist.rotation.y = drehung * Math.PI / 2;
+    geist.position.set(raster(p.x), 0.1, raster(p.z));
+  }
 });
 R.domElement.addEventListener("pointerup", e => {
-  e.stopPropagation();
   const z = zeiger; zeiger = null;
-  const warZiehen = ziehen; ziehen = false;
-  if (!bauModus || !z || (!warZiehen && Math.hypot(e.clientX - z.x, e.clientY - z.y) > 8)) return;
-  if (warZiehen) return aufbauen();
+  if (!bauModus || !z || Math.hypot(e.clientX - z.x, e.clientY - z.y) > 8) return;
   const p = bodenPunkt(e);
-  if (!p) return;
+  if (!p || Math.abs(p.x) > 99 || Math.abs(p.z) > 99) return;
   const treffer = teilBei(p);
   if (treffer) sel = treffer;
-  else if (sel) sel = null; // erst abwählen
-  else { merken(); park.push({ t: wahl, x: raster(p.x), z: raster(p.z), r: drehung }); sel = park[park.length - 1]; }
+  else if (sel) sel = null;
+  else { merken(); sel = { t: wahl, x: raster(p.x), z: raster(p.z), r: drehung }; park.push(sel); }
   aufbauen();
 });
+addEventListener("wheel", e => zoom = Math.max(30, Math.min(180, zoom + e.deltaY * 0.08)));
 
 function drehen(grad) {
   if (sel) { merken(); sel.r += grad / 90; aufbauen(); } else drehung += grad / 90;
@@ -128,15 +334,97 @@ function zurueck() {
   if (!verlauf.length) return;
   park = JSON.parse(verlauf.pop()); sel = null; aufbauen();
 }
-const reihe = document.createElement("div"); reihe.id = "bearbeiten"; $("bauen").prepend(reihe);
-for (const [name, tun] of [["⟲ 15°", () => drehen(-15)], ["⟳ 15°", () => drehen(15)], ["Kopieren", kopieren], ["Löschen", loeschen], ["↶ Zurück", zurueck]]) {
-  const b = document.createElement("button"); b.textContent = name; b.onclick = tun; reihe.appendChild(b);
+function knopf(name, tun, wo) {
+  const b = document.createElement("button"); b.textContent = name; b.onclick = () => { b.blur(); tun(b); }; $(wo).appendChild(b); return b;
 }
-$("leer").addEventListener("click", merken, true);
+knopf("⟲ 15°", () => drehen(-15), "bearbeiten");
+knopf("⟳ 15°", () => drehen(15), "bearbeiten");
+knopf("Kopieren", kopieren, "bearbeiten");
+knopf("Löschen", loeschen, "bearbeiten");
+knopf("↶ Zurück", zurueck, "bearbeiten");
+for (const k in TEILE) {
+  const b = knopf(TEILE[k].name, () => {
+    wahl = k; sel = null; markieren();
+    document.querySelectorAll("#bauen > button").forEach(o => o.classList.toggle("an", o === b));
+  }, "bauen");
+  if (k === wahl) b.classList.add("an");
+}
+
+function modus(b) {
+  bauModus = b;
+  $("modus").textContent = b ? "▶ TESTEN" : "🔨 BAUEN";
+  $("bauen").hidden = $("leer").hidden = !b;
+  $("touch").hidden = b;
+  skater.visible = !b; geist.visible = false;
+  for (const k in taste) taste[k] = false;
+  if (!b) reset();
+  markieren();
+}
+$("modus").onclick = e => { e.target.blur(); modus(!bauModus); };
+$("leer").onclick = () => { if (confirm("Wirklich den ganzen Park löschen?")) { merken(); park = []; sel = null; aufbauen(); } };
+$("code").onclick = () => {
+  const neu = prompt("Dein Park-Code (zum Teilen kopieren). Zum Laden einen anderen einfügen:", JSON.stringify(park));
+  if (!neu) return;
+  try {
+    const p = JSON.parse(neu);
+    if (!gueltig(p)) throw 0;
+    merken(); park = p; sel = null; aufbauen(); reset();
+  } catch (e) { alert("Der Code ist ungültig."); }
+};
+
+// Tastatur und Touch
+function druck(k) {
+  if (bauModus || s.sturz > 0) return;
+  if (k === " " && (!s.luft || s.rail)) { if (!s.rail) trick("Ollie", 50); s.rail = null; absprung(7.5); }
+  if (k === "j" && s.luft && !s.rail && !s.flip) s.flip = 0.001;
+  if (k === "l") s.grind = 0.4;
+}
+function setze(k, an) { if (an && !taste[k]) { taste[k] = true; druck(k); } else if (!an) taste[k] = false; }
+const pfeile = { arrowup: "w", arrowdown: "s", arrowleft: "a", arrowright: "d" };
 addEventListener("keydown", e => {
-  if (!bauModus) return;
-  if (e.key === "r") drehen(15 - 90); // gleicht die alte 90°-Taste aus
-  if (e.key === "Delete" || e.key === "Backspace") loeschen();
-  if (e.ctrlKey && e.key === "z") zurueck();
+  const k = e.key.toLowerCase();
+  if (k === " " || pfeile[k]) e.preventDefault();
+  if (bauModus) {
+    if (k === "r") drehen(15);
+    if (k === "delete" || k === "backspace") loeschen();
+    if (e.ctrlKey && k === "z") zurueck();
+  }
+  setze(pfeile[k] || k, true);
 });
+addEventListener("keyup", e => { const k = e.key.toLowerCase(); setze(pfeile[k] || k, false); });
+document.querySelectorAll("#touch button").forEach(b => {
+  b.onpointerdown = () => setze(b.dataset.k, true);
+  b.onpointerup = b.onpointerleave = b.onpointercancel = () => setze(b.dataset.k, false);
+});
+
+aufbauen(); modus(false);
+const uhr = new THREE.Clock();
+(function schleife() {
+  requestAnimationFrame(schleife);
+  const dt = Math.max(0.001, Math.min(uhr.getDelta(), 0.033));
+  const mitte = bauModus ? fokus : skater.position;
+  if (bauModus) {
+    cam.position.set(fokus.x, zoom, fokus.z + zoom * 0.7); cam.lookAt(fokus);
+    $("info").innerHTML = (sel ? "Ausgewählt: " + TEILE[sel.t].name : "Neues Teil: " + TEILE[wahl].name) +
+      "<br><small>Tippen: setzen/auswählen · Ziehen: verschieben · R: drehen · Mausrad: Zoom</small>";
+  } else {
+    fahren(dt);
+    skater.position.set(s.x, s.y, s.z); skater.rotation.order = "YXZ"; skater.rotation.y = s.a;
+    skater.rotation.x = s.luft || s.rail ? 0 : -Math.atan(s.steig / Math.max(s.v, 1));
+    skater.rotation.z = s.sturz > 0 ? 1.35 : 0;
+    neigung *= s.luft ? Math.pow(0.3, dt) : 0; kipp.rotation.x = -neigung;
+    koerper.scale.y = s.luft ? 0.78 : s.rail ? 0.85 : 1;
+    koerper.position.y = 0.3 * (1 - koerper.scale.y);
+    if (!s.luft) blick += Math.atan2(Math.sin(s.a - blick), Math.cos(s.a - blick)) * Math.min(1, dt * 3);
+    const kx = s.x - Math.sin(blick) * 9, kz = s.z - Math.cos(blick) * 9;
+    cam.position.lerp(V(kx, Math.max(s.y + 4, hoeheBei(kx, kz) + 2.5), kz), Math.min(1, dt * 5));
+    cam.lookAt(s.x, s.y + 1.2, s.z);
+    $("info").innerHTML = "Punkte " + punkte + (s.sturz > 0 ? "<br>BAIL!" : mal ? `<br>${text} | ${Math.round(combo)} × ${mal}` : "") +
+      "<br><small>W Push · A/D lenken · Leertaste Ollie · J Flip · K Grab · L Grind</small>";
+  }
+  sonne.position.set(mitte.x - 40, 60, mitte.z + 25); sonne.target.position.set(mitte.x, 0, mitte.z);
+  R.render(scene, cam);
+})();
 </script>
+</body>
+</html>
