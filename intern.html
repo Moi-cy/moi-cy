@@ -4,92 +4,98 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MONTE CARLO — PRIVATE WORLD</title>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<title>MOI-CY // PRIVAT</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <style>
 :root{
- --gold:#c8a96e;--cream:#e9dfca;--muted:#9a927f;
- --dark:#090b0d;--panel:#111619;--line:#34352f;
+ --gold:#c7a46a;--cream:#eee5d4;--muted:#a19a8c;
+ --bg:#080b0c;--panel:#111719;--line:#343a36;--blue:#8eb8c9;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--dark);color:var(--cream);font-family:'DM Sans',sans-serif}
-button{font:inherit;cursor:pointer}
+body{margin:0;background:var(--bg);color:var(--cream);font-family:'DM Sans',sans-serif}
+button,input,select{font:inherit}
+button{cursor:pointer}
 #login{
- min-height:100vh;display:flex;align-items:center;justify-content:center;
- padding:25px;background:
- linear-gradient(#080b0b99,#080b0bdd),
- url('https://images.unsplash.com/photo-1567899378494-47b22a2ae96a?auto=format&fit=crop&w=2000&q=85') center/cover;
+ min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;
+ background:linear-gradient(#050808a8,#050808ed),url('https://images.unsplash.com/photo-1567899378494-47b22a2ae96a?auto=format&fit=crop&w=2000&q=85') center/cover
 }
-.loginbox{text-align:center;width:100%;max-width:440px;padding:55px 35px;background:#090d0de8;border:1px solid #8e7950;backdrop-filter:blur(12px)}
-.monogram{font-family:'Cormorant Garamond',serif;color:var(--gold);font-size:35px;letter-spacing:12px}
-.kicker{font-size:9px;letter-spacing:5px;color:var(--muted);margin-top:13px}
-.loginbox h1{font:500 42px 'Cormorant Garamond',serif;margin:45px 0 5px}
-.loginbox p{font-size:11px;color:var(--muted);letter-spacing:1px}
-input{width:100%;padding:16px;background:#111719;border:1px solid #4d493e;color:var(--cream);outline:none;margin-top:25px;text-align:center;letter-spacing:5px}
-input:focus{border-color:var(--gold)}
-.goldbtn{background:var(--gold);color:#17140f;border:0;padding:15px 25px;letter-spacing:3px;font-size:10px;font-weight:600}
-.loginbox .goldbtn{width:100%;margin-top:12px}
-#error{color:#d57c6c;font-size:10px;height:20px;margin-top:12px}
-#site{display:none}
-nav{height:75px;padding:0 6%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:#090c0df2;position:sticky;top:0;z-index:10}
-.navbrand{font:600 24px 'Cormorant Garamond',serif;letter-spacing:5px;color:var(--gold)}
-.navlinks{display:flex;gap:25px}
-.navlinks button{background:none;border:0;color:#b8b2a5;font-size:10px;letter-spacing:2px}
-.navlinks button:hover{color:var(--gold)}
+.loginbox{width:100%;max-width:440px;padding:45px 35px;text-align:center;background:#0b1010ed;border:1px solid #806c4a}
+.logo{font:600 30px 'Cormorant Garamond';letter-spacing:10px;color:var(--gold)}
+.loginbox h1{font:500 42px 'Cormorant Garamond';margin:35px 0 5px}
+.loginbox p{font-size:11px;color:var(--muted);letter-spacing:2px;line-height:2}
+input,select{width:100%;padding:14px;background:#0b1112;color:var(--cream);border:1px solid #4b5148;outline:none}
+input:focus,select:focus{border-color:var(--gold)}
+.loginbox input{margin-top:22px;text-align:center;letter-spacing:5px}
+.gold{background:var(--gold);color:#17130d;border:0;padding:14px 22px;font-size:10px;font-weight:700;letter-spacing:2px}
+.loginbox .gold{width:100%;margin-top:12px}
+#error{height:20px;color:#dc8171;font-size:10px;margin-top:12px}
+#app{display:none}
+header{height:70px;padding:0 5%;display:flex;align-items:center;justify-content:space-between;background:#0b1010;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.brand{font:600 24px 'Cormorant Garamond';letter-spacing:5px;color:var(--gold)}
+.headerRight{font:10px 'Share Tech Mono';color:#91a89b}
+.greenDot{display:inline-block;width:7px;height:7px;background:#80c49b;border-radius:50%;margin-right:8px;box-shadow:0 0 10px #80c49b}
+nav{display:flex;gap:7px;overflow-x:auto;padding:12px 5%;background:#0d1212;border-bottom:1px solid var(--line)}
+nav button{white-space:nowrap;background:none;border:1px solid transparent;color:#b8b2a5;padding:10px 13px;font-size:10px;letter-spacing:1px}
+nav button:hover,nav button.active{border-color:var(--gold);color:var(--gold)}
+main{max-width:1300px;margin:auto;padding:35px 5% 90px}
+.view{display:none;animation:fade .5s ease}
+.view.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.eyebrow{font:10px 'Share Tech Mono';color:var(--gold);letter-spacing:3px}
+h1,h2,h3{font-family:'Cormorant Garamond',serif;font-weight:500}
+h1{font-size:clamp(38px,6vw,65px);margin:12px 0}
+h2{font-size:38px;margin:10px 0}
+h3{font-size:25px;margin:8px 0}
+.sub{color:var(--muted);font-size:12px;line-height:1.9}
 .hero{
- min-height:650px;display:flex;align-items:end;padding:8%;
- background:linear-gradient(0deg,#090b0d 0%,transparent 80%),url('https://images.unsplash.com/photo-1567899378494-47b22a2ae96a?auto=format&fit=crop&w=2200&q=90') center/cover;
+ min-height:380px;padding:45px;display:flex;flex-direction:column;justify-content:end;
+ background:linear-gradient(0deg,#080b0c 0%,transparent 100%),url('https://images.unsplash.com/photo-1569263979104-865ab7cd8d13?auto=format&fit=crop&w=1600&q=85') center/cover;
+ border:1px solid #484638;margin-bottom:25px
 }
-.hero h1{font:500 clamp(55px,9vw,105px)/.9 'Cormorant Garamond',serif;margin:15px 0}
-.hero p{font-size:11px;letter-spacing:4px;color:#d0c4aa}
-.eyebrow{font-size:9px;letter-spacing:4px;color:var(--gold)}
-.content{max-width:1300px;margin:auto;padding:75px 6%}
-.sectionhead{display:flex;justify-content:space-between;align-items:end;margin-bottom:30px;gap:20px}
-h2{font:500 42px 'Cormorant Garamond',serif;margin:8px 0}
-.sectionhead p{font-size:11px;color:var(--muted)}
-.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-.card{background:var(--panel);border:1px solid var(--line);overflow:hidden;transition:.3s}
-.card:hover{transform:translateY(-5px);border-color:#87744e}
-.card img{width:100%;height:230px;object-fit:cover;display:block;filter:saturate(.75)}
-.cardbody{padding:22px}
-.cardbody small{font-size:9px;letter-spacing:3px;color:var(--gold)}
-.cardbody h3{font:500 27px 'Cormorant Garamond',serif;margin:10px 0}
-.cardbody p{font-size:11px;line-height:1.8;color:var(--muted)}
-.textbtn{border:0;border-bottom:1px solid var(--gold);background:none;color:var(--gold);padding:8px 0;font-size:10px;letter-spacing:2px}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:40px 0}
-.stat{text-align:center;padding:30px 10px;border-right:1px solid var(--line)}
-.stat:last-child{border:0}
-.stat strong{display:block;font:500 36px 'Cormorant Garamond',serif;color:var(--gold)}
+.hero p{font-size:10px;letter-spacing:3px;color:#d4c6a9}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0}
+.stat{background:var(--panel);border:1px solid var(--line);padding:20px}
+.stat strong{display:block;font:36px 'Cormorant Garamond';color:var(--gold)}
 .stat span{font-size:9px;letter-spacing:2px;color:var(--muted)}
-.split{display:grid;grid-template-columns:1fr 1fr;gap:45px;align-items:center}
-.split img{width:100%;height:430px;object-fit:cover}
-.split p{font-size:13px;color:var(--muted);line-height:2}
-.feature{background:#121817;padding:60px 8%;text-align:center;border-top:1px solid #4c493d;border-bottom:1px solid #4c493d}
-.feature h2{font-size:52px}
-.feature p{font-size:12px;color:var(--muted);line-height:2;max-width:600px;margin:20px auto}
-#modal{position:fixed;inset:0;background:#000d;z-index:30;display:none;align-items:center;justify-content:center;padding:20px}
-.modalbox{max-width:650px;width:100%;max-height:85vh;overflow:auto;background:#111719;border:1px solid #88734e;padding:35px}
-.modalbox h2{font-size:37px}
-.modalbox p{font-size:12px;color:var(--muted);line-height:2}
-.close{float:right;background:none;border:0;color:var(--gold);font-size:24px}
-#toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#171b18;border:1px solid var(--gold);padding:14px 22px;color:var(--gold);font-size:10px;letter-spacing:2px;display:none;z-index:50}
-footer{text-align:center;padding:45px 15px;border-top:1px solid var(--line);font-size:9px;letter-spacing:3px;color:#716b5e}
-@media(max-width:800px){
- .cards{grid-template-columns:1fr 1fr}
- .split{grid-template-columns:1fr}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+.card{background:var(--panel);border:1px solid var(--line);padding:22px;min-height:180px;display:flex;flex-direction:column;justify-content:space-between}
+.card:hover{border-color:var(--gold)}
+.card p{color:var(--muted);font-size:11px;line-height:1.8}
+.card .gold{align-self:start;margin-top:15px}
+.bigimage{width:100%;height:280px;object-fit:cover;border:1px solid var(--line);margin:20px 0}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:25px}
+.panel{background:var(--panel);border:1px solid var(--line);padding:25px;margin:15px 0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+.action{background:#1b2929;color:var(--cream);border:1px solid #56604f;padding:12px;font-size:10px;letter-spacing:1px}
+.action:hover{border-color:var(--gold);color:var(--gold)}
+.result{color:var(--gold);font:12px 'Share Tech Mono';line-height:2;margin-top:15px;white-space:pre-line}
+.map{height:350px;background:#14201f;position:relative;overflow:hidden;border:1px solid #46554a;margin:15px 0}
+.map:before{content:"";position:absolute;inset:-20%;background:repeating-linear-gradient(35deg,transparent 0 39px,#3a5047 40px,#3a5047 42px,transparent 43px 78px),repeating-linear-gradient(125deg,transparent 0 50px,#35473f 51px,#35473f 53px,transparent 54px 90px);opacity:.5;transform:rotate(-8deg)}
+.pin{position:absolute;width:13px;height:13px;border-radius:50%;background:var(--gold);box-shadow:0 0 15px var(--gold);border:2px solid #fff;z-index:1}
+.pin button{position:absolute;inset:-15px;background:transparent;border:0;width:40px;height:40px}
+.pin span{position:absolute;top:16px;left:-15px;white-space:nowrap;font:10px 'Share Tech Mono';color:white}
+.bar{height:7px;background:#29312d;margin:12px 0}
+.bar div{height:100%;background:var(--gold);width:0}
+table{width:100%;border-collapse:collapse;font-size:11px}
+td,th{padding:12px 8px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--gold);font-weight:500}
+#modal{position:fixed;inset:0;background:#000d;z-index:20;display:none;align-items:center;justify-content:center;padding:15px}
+.modalbox{width:100%;max-width:620px;max-height:85vh;overflow:auto;background:#111719;border:1px solid var(--gold);padding:30px}
+.close{float:right;background:none;border:0;color:var(--gold);font-size:25px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#19221d;border:1px solid var(--gold);padding:13px 20px;color:var(--gold);font:10px 'Share Tech Mono';z-index:40;display:none}
+footer{padding:35px;text-align:center;color:#706b5e;border-top:1px solid var(--line);font-size:9px;letter-spacing:3px}
+@media(max-width:750px){
+ .grid{grid-template-columns:1fr 1fr}
  .stats{grid-template-columns:1fr 1fr}
- .stat:nth-child(2){border-right:0}
- .navlinks{gap:10px}
- .navlinks button{font-size:8px}
+ .split{grid-template-columns:1fr}
 }
-@media(max-width:520px){
- .cards{grid-template-columns:1fr}
- nav{padding:0 15px}
- .navbrand{font-size:19px}
- .navlinks button:nth-child(2){display:none}
- .hero{min-height:570px}
- .content{padding:55px 20px}
+@media(max-width:500px){
+ .grid{grid-template-columns:1fr}
+ .hero{padding:25px;min-height:320px}
+ main{padding:25px 15px 60px}
+ header{padding:0 15px}
 }
 </style>
 </head>
@@ -97,155 +103,281 @@ footer{text-align:center;padding:45px 15px;border-top:1px solid var(--line);font
 
 <section id="login">
  <div class="loginbox">
-  <div class="monogram">M C</div>
-  <div class="kicker">MONTE CARLO · FRENCH RIVIERA</div>
-  <h1>The Private Society</h1>
-  <p>AN INVITATION IS REQUIRED FOR ENTRY</p>
-  <input type="password" id="password" placeholder="ACCESS CODE" autocomplete="off">
-  <button class="goldbtn" onclick="enter()">ENTER THE SOCIETY</button>
+  <div class="logo">M O I - C Y</div>
+  <div class="eyebrow">DIE PRIVATE EINLADUNG</div>
+  <h1>Ein anderes Leben.</h1>
+  <p>Der Zugang ist nur mit persönlichem Schlüssel möglich.</p>
+  <input id="pass" type="password" placeholder="ZUGANGSCODE">
+  <button class="gold" onclick="enter()">EINTRETEN</button>
   <div id="error"></div>
-  <div class="kicker" style="margin-top:30px">EST. 1801 · PRIVATE MEMBERS ONLY</div>
+  <p style="font-size:9px">PRIVATE COLLECTION · SEIT 1801</p>
  </div>
 </section>
 
-<div id="site">
+<div id="app">
+<header>
+ <div class="brand">MOI-CY</div>
+ <div class="headerRight"><span class="greenDot"></span>PRIVATBEREICH AKTIV</div>
+</header>
+
 <nav>
- <div class="navbrand">MONTE CARLO</div>
- <div class="navlinks">
-  <button onclick="scrollToId('world')">THE WORLD</button>
-  <button onclick="scrollToId('fleet')">THE FLEET</button>
-  <button onclick="scrollToId('society')">SOCIETY</button>
-  <button onclick="scrollToId('concierge')">CONCIERGE</button>
- </div>
+ <button class="active" onclick="showView('start',this)">ÜBERSICHT</button>
+ <button onclick="showView('yachten',this)">YACHTEN</button>
+ <button onclick="showView('monaco',this)">MONACO</button>
+ <button onclick="showView('leben',this)">LIFESTYLE</button>
+ <button onclick="showView('reise',this)">REISEPLANER</button>
+ <button onclick="showView('auktion',this)">AUKTION</button>
+ <button onclick="showView('casino',this)">SPIELZIMMER</button>
+ <button onclick="showView('logbuch',this)">LOGBUCH</button>
 </nav>
 
-<section class="hero" id="world">
- <div>
-  <div class="eyebrow">WELCOME TO ANOTHER WORLD</div>
-  <h1>Beyond<br>Ordinary.</h1>
-  <p>THE ART OF LIVING DIFFERENTLY</p>
+<main>
+
+<section class="view active" id="start">
+ <div class="hero">
+  <div class="eyebrow">WILLKOMMEN IN DEINER PRIVATEN WELT</div>
+  <h1>Das Außergewöhnliche<br>beginnt hier.</h1>
+  <p>MEER · REISEN · ERLEBNISSE · AMBITIONEN</p>
+ </div>
+ <div class="stats">
+  <div class="stat"><strong id="visits">1</strong><span>BESUCHE</span></div>
+  <div class="stat"><strong id="discoveries">0</strong><span>ENTDECKUNGEN</span></div>
+  <div class="stat"><strong id="credits">250.000</strong><span>VIRTUELLES VERMÖGEN €</span></div>
+  <div class="stat"><strong id="level">01</strong><span>STATUS</span></div>
+ </div>
+ <div class="eyebrow">DIE WELT STEHT DIR OFFEN</div>
+ <h2>Was möchtest du heute erleben?</h2>
+ <div class="grid">
+  <div class="card"><div><div class="eyebrow">01 / FLOTTE</div><h3>Deine Yachten</h3><p>Entdecke die Schiffe deiner Sammlung.</p></div><button class="gold" onclick="showView('yachten')">ZUR FLOTTE</button></div>
+  <div class="card"><div><div class="eyebrow">02 / RIVIERA</div><h3>Monte Carlo</h3><p>Erkunde die Welt der Côte d'Azur.</p></div><button class="gold" onclick="showView('monaco')">STADT ERKUNDEN</button></div>
+  <div class="card"><div><div class="eyebrow">03 / ABENTEUER</div><h3>Reiseplaner</h3><p>Plane deine nächste große Reise.</p></div><button class="gold" onclick="showView('reise')">REISE PLANEN</button></div>
  </div>
 </section>
 
-<section class="content">
- <div class="sectionhead">
-  <div><div class="eyebrow">THE EXPERIENCE</div><h2>A world of its own.</h2></div>
-  <p>PRIVATE COLLECTION · 2026</p>
+<section class="view" id="yachten">
+ <div class="eyebrow">DEINE PRIVATE FLOTTE</div><h1>Yachten & Schiffe</h1>
+ <p class="sub">Wähle ein Schiff und entdecke seine Details.</p>
+ <div class="grid">
+  <div class="card"><img class="bigimage" src="https://images.unsplash.com/photo-1567899378494-47b22a2ae96a?auto=format&fit=crop&w=900&q=85"><div class="eyebrow">FLOTTE 001</div><h3>Ocean Majesty</h3><p>Luxusyacht · 72 Meter · Mittelmeer</p><button class="gold" onclick="yacht('Ocean Majesty',72,85000000)">SCHIFF ANSEHEN</button></div>
+  <div class="card"><img class="bigimage" src="https://images.unsplash.com/photo-1605281317010-fe5ffe798166?auto=format&fit=crop&w=900&q=85"><div class="eyebrow">FLOTTE 002</div><h3>Blue Horizon</h3><p>Explorer-Yacht · 55 Meter · Weltweit</p><button class="gold" onclick="yacht('Blue Horizon',55,42000000)">SCHIFF ANSEHEN</button></div>
+  <div class="card"><img class="bigimage" src="https://images.unsplash.com/photo-1569263979104-865ab7cd8d13?auto=format&fit=crop&w=900&q=85"><div class="eyebrow">FLOTTE 003</div><h3>La Belle Vie</h3><p>Superyacht · 90 Meter · Riviera</p><button class="gold" onclick="yacht('La Belle Vie',90,125000000)">SCHIFF ANSEHEN</button></div>
  </div>
- <div class="cards">
-  <article class="card">
-   <img src="https://images.unsplash.com/photo-1567899378494-47b22a2ae96a?auto=format&fit=crop&w=900&q=85">
-   <div class="cardbody"><small>01 / THE SEA</small><h3>Life on the Water</h3><p>Endless horizons, private decks and the Mediterranean at your feet.</p><button class="textbtn" onclick="openInfo('THE SEA','The day begins with the sound of the water. A private yacht, a quiet bay and nowhere else to be.')">DISCOVER</button></div>
-  </article>
-  <article class="card">
-   <img src="https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=900&q=85">
-   <div class="cardbody"><small>02 / THE CITY</small><h3>Monte Carlo</h3><p>Grand hotels, elegant evenings and the unmistakable Riviera atmosphere.</p><button class="textbtn" onclick="openInfo('MONTE CARLO','A city of contrasts: the old harbour, grand architecture, beautiful terraces and the lights of the evening.')">DISCOVER</button></div>
-  </article>
-  <article class="card">
-   <img src="https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=900&q=85">
-   <div class="cardbody"><small>03 / THE ESCAPE</small><h3>Hidden Bays</h3><p>Places where time slows down and the world feels far away.</p><button class="textbtn" onclick="openInfo('HIDDEN BAYS','The most beautiful destinations are often the quietest. Discover the coastline beyond the usual routes.')">DISCOVER</button></div>
-  </article>
- </div>
+ <div class="panel"><div class="eyebrow">WERFT</div><h2>Dein nächstes Projekt</h2><p class="sub">Entwirf eine Yacht und gib ihr einen Namen.</p><input id="newYacht" placeholder="NAME DEINER TRAUMYACHT"><button class="gold" onclick="createYacht()">PROJEKT ANLEGEN</button><div id="yachtResult" class="result"></div></div>
 </section>
 
-<div class="feature">
- <div class="eyebrow">THE PRIVATE COLLECTION</div>
- <h2>Not just a lifestyle.<br>A state of mind.</h2>
- <p>Some experiences cannot be bought from a catalogue. They are discovered, collected and remembered. Welcome to a place built around curiosity, ambition and the extraordinary.</p>
-</div>
-
-<section class="content" id="fleet">
- <div class="sectionhead">
-  <div><div class="eyebrow">THE FLEET</div><h2>Our world at sea.</h2></div>
-  <p>YACHT COLLECTION</p>
+<section class="view" id="monaco">
+ <div class="eyebrow">DAS FÜRSTENTUM</div><h1>Monte Carlo</h1>
+ <p class="sub">Ein kleiner Einblick in eine außergewöhnliche Stadt.</p>
+ <img class="bigimage" src="https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=1600&q=85">
+ <div class="grid">
+  <div class="card"><div class="eyebrow">HAFEN</div><h3>Port Hercule</h3><p>Der berühmte Yachthafen im Herzen Monacos.</p><button class="action" onclick="place('Port Hercule','Der Hafen ist einer der bekanntesten Treffpunkte der internationalen Yachtszene.')">MEHR ERFAHREN</button></div>
+  <div class="card"><div class="eyebrow">ARCHITEKTUR</div><h3>Casino de Monte-Carlo</h3><p>Ein Wahrzeichen mit großer Geschichte.</p><button class="action" onclick="place('Casino de Monte-Carlo','Das historische Casino ist eines der bekanntesten Gebäude des Fürstentums.')">MEHR ERFAHREN</button></div>
+  <div class="card"><div class="eyebrow">MOTORSPORT</div><h3>Grand Prix</h3><p>Eine der berühmtesten Rennstrecken der Welt.</p><button class="action" onclick="place('Grand Prix','Die Straßen von Monaco werden jedes Jahr zur Kulisse eines legendären Motorsportereignisses.')">MEHR ERFAHREN</button></div>
  </div>
- <div class="cards">
-  <article class="card">
-   <img src="https://images.unsplash.com/photo-1605281317010-fe5ffe798166?auto=format&fit=crop&w=900&q=85">
-   <div class="cardbody"><small>FLEET / 001</small><h3>Ocean Majesty</h3><p>Elegance in every detail. A floating private residence.</p><button class="textbtn" onclick="openInfo('OCEAN MAJESTY','A fictional yacht in our private collection. Imagine expansive decks, a panoramic lounge and a tender ready for the next destination.')">VIEW VESSEL</button></div>
-  </article>
-  <article class="card">
-   <img src="https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=900&q=85">
-   <div class="cardbody"><small>FLEET / 002</small><h3>Blue Horizon</h3><p>Made for long summer days and open water.</p><button class="textbtn" onclick="openInfo('BLUE HORIZON','A fictional explorer yacht concept. Designed for discovering secluded coves and remote coastlines.')">VIEW VESSEL</button></div>
-  </article>
-  <article class="card">
-   <img src="https://images.unsplash.com/photo-1569263979104-865ab7cd8d13?auto=format&fit=crop&w=900&q=85">
-   <div class="cardbody"><small>FLEET / 003</small><h3>La Belle Vie</h3><p>A timeless silhouette in the heart of the Riviera.</p><button class="textbtn" onclick="openInfo('LA BELLE VIE','A fictional classic-inspired superyacht. A tribute to the golden age of Mediterranean yachting.')">VIEW VESSEL</button></div>
-  </article>
- </div>
+ <div class="panel"><div class="eyebrow">DEINE ENTDECKUNGSKARTE</div><h2>Markierte Orte</h2><div class="map">
+  <div class="pin" style="left:25%;top:30%"><span>HAFEN</span><button onclick="place('Port Hercule','Der Yachthafen von Monaco.')"></button></div>
+  <div class="pin" style="left:65%;top:48%"><span>CASINO</span><button onclick="place('Casino','Das berühmte Casino.')"></button></div>
+  <div class="pin" style="left:43%;top:75%"><span>STRAND</span><button onclick="place('Larvotto','Der bekannte Strand von Monaco.')"></button></div>
+ </div><p class="sub">Schematische Karte, keine Navigationskarte.</p></div>
 </section>
 
-<section class="content" id="society">
- <div class="split">
-  <img src="https://images.unsplash.com/photo-1519671482749-fd09be7ccebf?auto=format&fit=crop&w=1100&q=85">
-  <div>
-   <div class="eyebrow">THE SOCIETY</div>
-   <h2>Where the extraordinary meets.</h2>
-   <p>A private world of travel, design, architecture, motorsport and unforgettable moments. A collection of interests rather than a list of rules.</p>
-   <button class="goldbtn" onclick="openInfo('THE SOCIETY','This is your private space. Add your own stories, favourite destinations, future plans and collections here.')">EXPLORE THE SOCIETY</button>
+<section class="view" id="leben">
+ <div class="eyebrow">DIE SCHÖNEN DINGE</div><h1>Ein besonderer Lebensstil</h1>
+ <div class="grid">
+  <div class="card"><div class="eyebrow">MOBILITÄT</div><h3>Die Garage</h3><p>Stelle dir deine persönliche Fahrzeugsammlung zusammen.</p><button class="action" onclick="garage()">GARAGE ÖFFNEN</button></div>
+  <div class="card"><div class="eyebrow">LUFTFAHRT</div><h3>Private Aviation</h3><p>Entdecke die Welt aus einer anderen Perspektive.</p><button class="action" onclick="place('Private Aviation','Ein Privatjet kann lange Reisen komfortabler machen. Hier kannst du deine Traumflotte zusammenstellen.')">HANGAR BETRETEN</button></div>
+  <div class="card"><div class="eyebrow">IMMOBILIEN</div><h3>Die Anwesen</h3><p>Villen mit Meerblick, Apartments und Rückzugsorte.</p><button class="action" onclick="place('Die Anwesen','Eine Sammlung imaginärer Immobilien an der Côte d’Azur.')">IMMOBILIEN ANSEHEN</button></div>
+ </div>
+ <div class="panel"><div class="eyebrow">PERSÖNLICHE SAMMLUNG</div><h2>Deine Wunschliste</h2><input id="wish" placeholder="Was möchtest du dir eines Tages erfüllen?"><button class="gold" onclick="addWish()">HINZUFÜGEN</button><div id="wishList"></div></div>
+</section>
+
+<section class="view" id="reise">
+ <div class="eyebrow">DEINE NÄCHSTE REISE</div><h1>Reiseplaner</h1>
+ <p class="sub">Stelle dir eine Route entlang der schönsten Küsten zusammen.</p>
+ <div class="panel">
+  <div class="split">
+   <div><label class="eyebrow">STARTORT</label><select id="from"><option>Monaco</option><option>Karlsruhe</option><option>Saint-Tropez</option><option>Portofino</option></select></div>
+   <div><label class="eyebrow">ZIELORT</label><select id="to"><option>Saint-Tropez</option><option>Monaco</option><option>Portofino</option><option>Amalfiküste</option><option>Barcelona</option></select></div>
   </div>
+  <div class="split" style="margin-top:15px">
+   <div><label class="eyebrow">REISEART</label><select id="transport"><option>Yacht</option><option>Auto</option><option>Privatjet</option><option>Helikopter</option></select></div>
+   <div><label class="eyebrow">REISETAGE</label><input id="days" type="number" min="1" max="30" value="5"></div>
+  </div>
+  <button class="gold" style="margin-top:20px;width:100%" onclick="planTrip()">REISE ZUSAMMENSTELLEN</button>
+  <div id="tripResult" class="result"></div>
  </div>
 </section>
 
-<section class="content" id="concierge">
- <div class="sectionhead">
-  <div><div class="eyebrow">YOUR PRIVATE CONCIERGE</div><h2>Make a wish.</h2></div>
+<section class="view" id="auktion">
+ <div class="eyebrow">DAS AUKTIONSHAUS</div><h1>Die große Auktion</h1>
+ <p class="sub">Ein kleines Spiel mit virtuellen Geboten. Kein echtes Geld.</p>
+ <div class="grid">
+  <div class="card"><div class="eyebrow">LOS 001</div><h3>Vintage Sportwagen</h3><p>Startgebot: 85.000 €</p><strong id="bid1">85.000 €</strong><button class="gold" onclick="bid(1,85000)">GEBOT ABGEBEN</button></div>
+  <div class="card"><div class="eyebrow">LOS 002</div><h3>Segelyacht</h3><p>Startgebot: 320.000 €</p><strong id="bid2">320.000 €</strong><button class="gold" onclick="bid(2,320000)">GEBOT ABGEBEN</button></div>
+  <div class="card"><div class="eyebrow">LOS 003</div><h3>Sammleruhr</h3><p>Startgebot: 42.000 €</p><strong id="bid3">42.000 €</strong><button class="gold" onclick="bid(3,42000)">GEBOT ABGEBEN</button></div>
  </div>
- <div class="cards">
-  <article class="card"><div class="cardbody"><small>DESTINATION</small><h3>Where next?</h3><p>Choose a place on the Riviera or somewhere further away.</p><button class="textbtn" onclick="openInfo('DESTINATION REQUEST','Your next destination is waiting. This is a demo concierge feature, not a real booking service.')">MAKE REQUEST</button></div></article>
-  <article class="card"><div class="cardbody"><small>EXPERIENCE</small><h3>Something special.</h3><p>From a sunset cruise to a day exploring the coast.</p><button class="textbtn" onclick="openInfo('EXPERIENCE REQUEST','Imagine your perfect day. This private concierge is a fictional feature for exploring ideas.')">MAKE REQUEST</button></div></article>
-  <article class="card"><div class="cardbody"><small>DISCOVERY</small><h3>Surprise me.</h3><p>There are still corners of this world you have not discovered.</p><button class="textbtn" onclick="surprise()">SURPRISE ME</button></div></article>
+ <div class="panel"><div class="eyebrow">DEIN GEBOTSKONTO</div><h2 id="wallet">250.000 €</h2><p class="sub">Jedes Gebot erhöht den Preis. Dein virtuelles Guthaben ist begrenzt.</p></div>
+</section>
+
+<section class="view" id="casino">
+ <div class="eyebrow">DAS SPIELZIMMER</div><h1>Die Glückszahl</h1>
+ <p class="sub">Ein kleines Zahlenspiel. Nur virtuelle Punkte, kein echtes Geld.</p>
+ <div class="panel" style="text-align:center">
+  <div style="font:60px 'Cormorant Garamond';color:var(--gold)" id="number">?</div>
+  <p>Versuche, die geheime Zahl zwischen 1 und 10 zu erraten.</p>
+  <input id="guess" type="number" min="1" max="10" placeholder="DEINE ZAHL" style="max-width:250px">
+  <button class="gold" onclick="guess()">VERSUCHEN</button>
+  <div id="gameResult" class="result"></div>
+  <p id="attempts" class="sub">Versuche: 0</p>
  </div>
 </section>
 
-<footer>MONTE CARLO PRIVATE SOCIETY · EST. 1801 · THE WORLD IS YOURS</footer>
+<section class="view" id="logbuch">
+ <div class="eyebrow">PERSÖNLICHE AUFZEICHNUNGEN</div><h1>Dein Logbuch</h1>
+ <p class="sub">Notiere Ideen, Erlebnisse und Dinge, die du nicht vergessen möchtest.</p>
+ <div class="panel">
+  <input id="noteTitle" placeholder="ÜBERSCHRIFT">
+  <textarea id="noteText" placeholder="Deine Notiz ..." style="width:100%;height:120px;background:#0b1112;border:1px solid #4b5148;color:var(--cream);padding:14px;margin-top:12px;resize:vertical"></textarea>
+  <button class="gold" onclick="saveNote()">NOTIZ SPEICHERN</button>
+  <div id="notes"></div>
+ </div>
+</section>
+
+</main>
+<footer>MOI-CY · DEINE PRIVATE WELT · ALLE BETRÄGE UND SAMMLUNGEN SIND FIKTIV</footer>
 </div>
 
 <div id="modal" onclick="if(event.target.id==='modal')closeModal()">
- <div class="modalbox">
-  <button class="close" onclick="closeModal()">×</button>
-  <div class="eyebrow">PRIVATE SOCIETY / INFORMATION</div>
-  <h2 id="modalTitle"></h2>
-  <p id="modalText"></p>
-  <button class="goldbtn" onclick="closeModal()">CLOSE</button>
- </div>
+ <div class="modalbox"><button class="close" onclick="closeModal()">×</button><div class="eyebrow">PRIVATE MITTEILUNG</div><h2 id="modalTitle"></h2><p id="modalText" class="sub"></p><button class="gold" onclick="closeModal()">SCHLIESSEN</button></div>
 </div>
 <div id="toast"></div>
 
 <script>
-const ACCESS_CODE="180111mwm";
+const CODE="180111mwm";
+let discoveries=Number(localStorage.getItem("mcDiscoveries")||0);
+let visits=Number(localStorage.getItem("mcVisits")||0)+1;
+let credits=Number(localStorage.getItem("mcCredits")||250000);
+let attempts=0;
+let secret=Math.floor(Math.random()*10)+1;
+let notes=JSON.parse(localStorage.getItem("mcNotes")||"[]");
+let wishes=JSON.parse(localStorage.getItem("mcWishes")||"[]");
+let bids={1:85000,2:320000,3:42000};
+let ownedYachts=JSON.parse(localStorage.getItem("mcYachts")||"[]");
 
 function enter(){
- if(document.getElementById('password').value===ACCESS_CODE){
-  document.getElementById('login').style.display='none';
-  document.getElementById('site').style.display='block';
-  window.scrollTo(0,0);
+ if(document.getElementById("pass").value===CODE){
+  document.getElementById("login").style.display="none";
+  document.getElementById("app").style.display="block";
+  visits++;localStorage.setItem("mcVisits",visits);
+  updateStats();renderNotes();renderWishes();
  }else{
-  document.getElementById('error').textContent='ACCESS DENIED — PLEASE TRY AGAIN';
-  document.getElementById('password').value='';
+  document.getElementById("error").textContent="DER ZUGANGSSCHLÜSSEL IST NICHT KORREKT.";
+  document.getElementById("pass").value="";
  }
 }
-document.getElementById('password').addEventListener('keydown',e=>{if(e.key==='Enter')enter()});
+document.getElementById("pass").addEventListener("keydown",e=>{if(e.key==="Enter")enter()});
 
-function scrollToId(id){
- document.getElementById(id).scrollIntoView({behavior:'smooth'});
+function showView(id,btn){
+ document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+ document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+ if(btn)btn.classList.add("active");
+ else document.querySelectorAll("nav button").forEach(b=>{if(b.getAttribute("onclick").includes("'"+id+"'"))b.classList.add("active")});
+ window.scrollTo({top:0,behavior:"smooth"});
+ discover(id);
 }
-function openInfo(title,text){
- document.getElementById('modalTitle').textContent=title;
- document.getElementById('modalText').textContent=text;
- document.getElementById('modal').style.display='flex';
+function discover(id){
+ let list=JSON.parse(localStorage.getItem("mcSeen")||"[]");
+ if(!list.includes(id)){
+  list.push(id);localStorage.setItem("mcSeen",JSON.stringify(list));
+  discoveries=list.length;updateStats();
+ }
 }
-function closeModal(){document.getElementById('modal').style.display='none'}
-function surprise(){
- const things=[
- ['THE AMALFI COAST','A coastline of colourful villages, winding roads and spectacular sea views.'],
- ['THE FRENCH RIVIERA','From Menton to Saint-Tropez: a coastline full of character and beautiful harbours.'],
- ['PORTOFINO','A tiny harbour with an unmistakable Italian atmosphere.'],
- ['CAPRI','Cliffs, deep blue water and a timeless Mediterranean feeling.'],
- ['MONACO BY NIGHT','The harbour lights, the architecture and the atmosphere after sunset.']
- ];
- const item=things[Math.floor(Math.random()*things.length)];
- openInfo(item[0],item[1]);
+function updateStats(){
+ document.getElementById("visits").textContent=visits;
+ document.getElementById("discoveries").textContent=discoveries;
+ document.getElementById("credits").textContent=credits.toLocaleString("de-DE");
+ document.getElementById("wallet").textContent=credits.toLocaleString("de-DE")+" €";
+ document.getElementById("level").textContent=String(Math.min(99,discoveries+1)).padStart(2,"0");
+ localStorage.setItem("mcCredits",credits);
+}
+function modal(title,text){
+ document.getElementById("modalTitle").textContent=title;
+ document.getElementById("modalText").textContent=text;
+ document.getElementById("modal").style.display="flex";
+}
+function closeModal(){document.getElementById("modal").style.display="none"}
+function toast(t){
+ const e=document.getElementById("toast");e.textContent=t;e.style.display="block";
+ setTimeout(()=>e.style.display="none",2200);
+}
+function yacht(name,length,price){
+ modal(name,"Länge: "+length+" Meter\nGeschätzter fiktiver Kaufpreis: "+price.toLocaleString("de-DE")+" €\n\nEin Schiff für außergewöhnliche Reisen. Diese Yacht ist Teil deiner virtuellen Sammlung.");
+ discover("yacht-"+name);
+}
+function createYacht(){
+ const name=document.getElementById("newYacht").value.trim();
+ if(!name)return toast("BITTE EINEN NAMEN EINGEBEN");
+ ownedYachts.push(name);localStorage.setItem("mcYachts",JSON.stringify(ownedYachts));
+ document.getElementById("yachtResult").textContent="PROJEKT ERSTELLT: "+name.toUpperCase()+" // IN DER WERFT REGISTRIERT";
+ document.getElementById("newYacht").value="";
+}
+function place(title,text){modal(title,text);discover(title)}
+function garage(){modal("DIE GARAGE","Deine virtuelle Garage ist noch leer. Hier können später Fahrzeuge gesammelt, individualisiert und ausgestellt werden.")}
+function addWish(){
+ const val=document.getElementById("wish").value.trim();
+ if(!val)return;
+ wishes.push(val);localStorage.setItem("mcWishes",JSON.stringify(wishes));
+ document.getElementById("wish").value="";renderWishes();toast("WUNSCH GESPEICHERT");
+}
+function renderWishes(){
+ document.getElementById("wishList").innerHTML=wishes.map((w,i)=>`<div class="panel">${escapeHTML(w)} <button class="action" onclick="removeWish(${i})">ENTFERNEN</button></div>`).join("");
+}
+function removeWish(i){wishes.splice(i,1);localStorage.setItem("mcWishes",JSON.stringify(wishes));renderWishes()}
+function planTrip(){
+ const from=document.getElementById("from").value,to=document.getElementById("to").value;
+ const mode=document.getElementById("transport").value,days=Math.max(1,Math.min(30,Number(document.getElementById("days").value)||1));
+ if(from===to){document.getElementById("tripResult").textContent="Start und Ziel müssen unterschiedlich sein.";return}
+ document.getElementById("tripResult").textContent=
+ "REISE ENTWORFEN\n\nABFAHRT: "+from+"\nZIEL: "+to+"\nTRANSPORT: "+mode+"\nDAUER: "+days+" TAGE\n\nVORSCHLAG:\nTag 1 – Abreise und Ankunft\nTag "+Math.max(2,Math.ceil(days/2))+" – Erkundung und Freizeit\nTag "+days+" – Rückreise\n\nDies ist ein fiktiver Reiseentwurf, keine echte Routen- oder Buchungsplanung.";
+ discover("trip");
+}
+function bid(id,start){
+ const next=bids[id]+Math.ceil(bids[id]*.05);
+ if(credits<next-bids[id]){toast("NICHT GENÜGEND VIRTUELLES GUTHABEN");return}
+ credits-=next-bids[id];bids[id]=next;
+ document.getElementById("bid"+id).textContent=next.toLocaleString("de-DE")+" €";
+ updateStats();toast("GEBOT REGISTRIERT");
+}
+function guess(){
+ const n=Number(document.getElementById("guess").value);
+ if(n<1||n>10||!Number.isInteger(n)){toast("ZAHL ZWISCHEN 1 UND 10 EINGEBEN");return}
+ attempts++;
+ if(n===secret){
+  document.getElementById("gameResult").textContent="RICHTIG! Du hast die geheime Zahl gefunden.";
+  document.getElementById("number").textContent=secret;
+  secret=Math.floor(Math.random()*10)+1;discover("glueckszahl");
+ }else{
+  document.getElementById("gameResult").textContent=n<secret?"ZU NIEDRIG. Versuch es höher.":"ZU HOCH. Versuch es niedriger.";
+ }
+ document.getElementById("attempts").textContent="Versuche: "+attempts;
+}
+function saveNote(){
+ const title=document.getElementById("noteTitle").value.trim();
+ const text=document.getElementById("noteText").value.trim();
+ if(!title||!text)return toast("BITTE TITEL UND TEXT EINGEBEN");
+ notes.unshift({title,text,date:new Date().toLocaleString("de-DE")});
+ localStorage.setItem("mcNotes",JSON.stringify(notes));
+ document.getElementById("noteTitle").value="";
+ document.getElementById("noteText").value="";
+ renderNotes();toast("NOTIZ GESPEICHERT");
+}
+function renderNotes(){
+ document.getElementById("notes").innerHTML=notes.map((n,i)=>`<div class="panel"><div class="eyebrow">${escapeHTML(n.date)}</div><h3>${escapeHTML(n.title)}</h3><p class="sub">${escapeHTML(n.text)}</p><button class="action" onclick="deleteNote(${i})">LÖSCHEN</button></div>`).join("");
+}
+function deleteNote(i){notes.splice(i,1);localStorage.setItem("mcNotes",JSON.stringify(notes));renderNotes()}
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 </script>
 </body>
