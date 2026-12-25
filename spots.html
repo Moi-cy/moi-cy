@@ -15,13 +15,12 @@ body{margin:0;background:#050505;color:#f5f5f5;font-family:Arial,sans-serif}
 #ort{flex:1 1 240px}
 #status{color:#999;margin:18px 0}
 #liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:20px}
-.karte{background:#101010;border:1px solid #222;display:flex;flex-direction:column}
+.karte{background:#101010;border:1px solid #222}
 .karte img{width:100%;aspect-ratio:16/10;object-fit:cover}
-.inhalt{padding:22px;display:flex;flex-direction:column;gap:10px;flex:1}
-.karte h2{margin:0;font-size:24px;text-transform:uppercase}
-.karte p{margin:0;color:#c5c5c5;line-height:1.6}
-.karte ul{margin:0;padding-left:18px;color:#c5c5c5;line-height:1.7}
-.karte a{color:#168cff;font-weight:900;margin-right:16px}
+.inhalt{padding:22px}
+.karte h2{margin:0 0 10px;font-size:24px;text-transform:uppercase}
+.karte p,.karte ul{color:#c5c5c5;line-height:1.6}
+.karte a{display:inline-block;color:#168cff;font-weight:900;margin-right:16px}
 </style>
 </head>
 <body>
@@ -55,12 +54,12 @@ const holen = async (url, o) => {
   return r.json();
 };
 const himmel = c => c === 0 ? "☀️ klar" : c <= 3 ? "⛅ bewölkt" : c <= 48 ? "🌫️ Nebel" : c <= 67 || (c >= 80 && c <= 82) ? "🌧️ Regen" : c <= 86 ? "❄️ Schnee" : "⛈️ Gewitter";
-const BELAG = { concrete: "Beton", "concrete:plates": "Betonplatten", asphalt: "Asphalt", wood: "Holz", metal: "Metall", paving_stones: "Pflastersteine", tartan: "Kunststoff" };
+const BELAG = { concrete: "Beton", "concrete:plates": "Betonplatten", asphalt: "Asphalt", wood: "Holz", metal: "Metall", paving_stones: "Pflastersteine" };
 const bildUrl = t => (t.wikimedia_commons || "").startsWith("File:")
   ? "https://commons.wikimedia.org/wiki/Special:FilePath/" + encodeURIComponent(t.wikimedia_commons.slice(5)) + "?width=700"
   : /^https:\/\/.+\.(jpe?g|png|webp)$/i.test(t.image || "") ? t.image : "";
+const meter = (a, b, c, d) => Math.hypot((d - b) * Math.cos(a * Math.PI / 180), c - a) * 111195;
 
-// Aus den eingetragenen Angaben die Infos für die Karte bauen
 function infos(t) {
   const l = [];
   if (t.surface) l.push("Belag: " + (BELAG[t.surface] || t.surface));
@@ -69,16 +68,24 @@ function infos(t) {
   if (t.fee) l.push(t.fee === "no" ? "Kostenlos" : "Eintritt: " + (t.charge || "kostenpflichtig"));
   if (t.opening_hours) l.push("Öffnungszeiten: " + (t.opening_hours === "24/7" ? "rund um die Uhr" : t.opening_hours));
   if (t.access === "private") l.push("Privatgelände");
-  if (t.access === "customers") l.push("Nur für Gäste");
   if (t.operator) l.push("Betreiber: " + t.operator);
   return l;
 }
-
+// Nächstgelegene Straße (höchstens 200 m entfernt)
+function naheStrasse(lat, lon, strassen) {
+  let name = "", nah = 200;
+  for (const w of strassen) for (const p of w.geometry) {
+    const m = meter(lat, lon, p.lat, p.lon);
+    if (m < nah) { nah = m; name = w.tags.name; }
+  }
+  return name;
+}
 function neu(tag, text, eltern) {
   const e = document.createElement(tag); e.textContent = text; eltern.appendChild(e); return e;
 }
-function link(text, url, eltern) {
-  const a = neu("a", text, eltern); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; return a;
+function link(text, url, eltern, extern = true) {
+  const a = neu("a", text, eltern); a.href = url;
+  if (extern) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
 }
 
 function zeigen() {
@@ -94,27 +101,27 @@ function zeigen() {
     if (s.bild) { const i = neu("img", "", k); i.src = s.bild; i.alt = s.name; i.loading = "lazy"; i.onerror = () => i.remove(); }
     const c = neu("div", "", k); c.className = "inhalt";
     neu("h2", s.name, c);
-    const adresse = neu("p", s.strasse || s.stadt, c);
+    neu("p", "📍 " + s.adresse, c);
     if (s.wetter) neu("p", `${himmel(s.wetter.weather_code)} · ${s.wetter.temperature_2m} °C · Wind ${s.wetter.wind_speed_10m} km/h`, c);
-    neu("p", `${s.pump ? "Pumptrack" : "Skatepark"}, ${s.dist.toFixed(1)} km vom Zentrum.` + (s.tags["description:de"] || s.tags.description ? " " + (s.tags["description:de"] || s.tags.description) : ""), c);
+    neu("p", `${s.pump ? "Pumptrack" : "Skatepark"}, ${s.dist.toFixed(1)} km vom Zentrum. ${s.tags["description:de"] || s.tags.description || ""}`, c);
     if (s.infos.length) { const ul = neu("ul", "", c); s.infos.forEach(x => neu("li", x, ul)); }
-    else neu("p", "Noch keine weiteren Angaben eingetragen.", c);
     const unten = neu("p", "", c);
-    link("MAPS", `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}`, unten);
+    link("AUF DER SKATEMAP", `karte3.html?lat=${s.lat}&lon=${s.lon}&name=${encodeURIComponent(s.name)}`, unten, false);
+    link("FOTOS & BEWERTUNGEN", "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s.name + " " + s.adresse), unten);
     const web = s.tags.website || s.tags["contact:website"];
     if (/^https?:\/\//.test(web || "")) link("WEBSITE", web, unten);
-    if (!s.strasse) {
-      const a = neu("a", "STRASSE ANZEIGEN", unten); a.href = "#";
-      a.onclick = async e => {
-        e.preventDefault();
-        try {
-          const x = (await holen(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${s.lat}&lon=${s.lon}`)).address || {};
-          s.strasse = [x.road, x.house_number, x.postcode, x.city || x.town || x.village].filter(Boolean).join(" ");
-          adresse.textContent = s.strasse || "Keine Straße eingetragen";
-          a.remove();
-        } catch (err) { adresse.textContent = "Straße gerade nicht abrufbar"; }
-      };
-    }
+    if (s.quelle) link("BILDQUELLE", s.quelle, unten);
+  }
+}
+
+async function commonsFotos(liste) {
+  for (const s of liste.filter(x => !x.bild).slice(0, 60)) {
+    if (liste !== spots) return;
+    try {
+      const d = await holen(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch&ggscoord=${s.lat}|${s.lon}&ggsradius=150&ggsnamespace=6&ggslimit=20&prop=imageinfo&iiprop=url&iiurlwidth=700`);
+      const p = Object.values(d.query?.pages || {}).find(p => /skate|pumptrack|pump track|bowl/i.test(p.title) && /\.(jpe?g|png)$/i.test(p.title));
+      if (p) { s.bild = p.imageinfo[0].thumburl; s.quelle = p.imageinfo[0].descriptionurl; zeigen(); }
+    } catch (e) { return; }
   }
 }
 
@@ -124,17 +131,26 @@ $("suche").onsubmit = async e => {
   $("status").textContent = "Suche läuft …";
   spots = []; zeigen();
   try {
-    const [ort] = await holen("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=de&viewbox=-25,72,45,34&bounded=1&q=" + encodeURIComponent($("ort").value));
-    if (!ort) return $("status").textContent = "Stadt nicht gefunden.";
-    const lat = +ort.lat, lon = +ort.lon, stadt = ort.name, um = `(around:${$("radius").value * 1000},${lat},${lon})`;
+    // Photon verzeiht kleine Tippfehler
+    const g = await holen("https://photon.komoot.io/api/?limit=1&lang=de&layer=city&layer=district&bbox=-25,34,45,72&q=" + encodeURIComponent($("ort").value));
+    if (meins !== lauf) return;
+    if (!g.features.length) return $("status").textContent = "Stadt nicht gefunden.";
+    const [lon, lat] = g.features[0].geometry.coordinates, stadt = g.features[0].properties.name;
+    const um = `(around:${$("radius").value * 1000},${lat},${lon})`;
     const d = await holen("https://overpass-api.de/api/interpreter", { method: "POST", body: new URLSearchParams({
-      data: `[out:json][timeout:60];(nwr["sport"~"skateboard"]${um};nwr["cycling"="pump_track"]${um};);out center tags;` }) });
-    const liste = d.elements.filter(x => !(x.tags || {}).shop).map(x => {
-      const t = x.tags || {}, la = x.lat ?? x.center.lat, lo = x.lon ?? x.center.lon, pump = t.cycling === "pump_track", r = Math.PI / 180;
-      return { tags: t, lat: la, lon: lo, pump, infos: infos(t), bild: bildUrl(t), stadt: t["addr:city"] || stadt,
-        dist: Math.hypot((lo - lon) * r * Math.cos(lat * r), (la - lat) * r) * 6371,
-        name: t.name || (pump ? "Pumptrack " : "Skatepark ") + stadt,
-        strasse: [t["addr:street"], t["addr:housenumber"], t["addr:city"]].filter(Boolean).join(" ") };
+      data: `[out:json][timeout:90];(nwr["sport"~"skateboard"]${um};nwr["cycling"="pump_track"]${um};)->.s;.s out center tags;way(around.s:200)["highway"]["name"];out tags geom;` }) });
+    const strassen = d.elements.filter(x => x.geometry && x.tags?.highway && x.tags.name);
+    const liste = d.elements.filter(x => {
+      const t = x.tags || {};
+      return !x.geometry && !t.shop && (/skateboard/.test(t.sport) || t.cycling === "pump_track");
+    }).map(x => {
+      const t = x.tags, la = x.lat ?? x.center.lat, lo = x.lon ?? x.center.lon, pump = t.cycling === "pump_track";
+      const genau = t["addr:street"] ? [t["addr:street"], t["addr:housenumber"]].filter(Boolean).join(" ") : "";
+      const nahe = genau ? "" : naheStrasse(la, lo, strassen);
+      const ortsname = t["addr:city"] || stadt;
+      return { tags: t, lat: la, lon: lo, pump, infos: infos(t), bild: bildUrl(t), dist: meter(lat, lon, la, lo) / 1000,
+        name: t.name || (pump ? "Pumptrack " : "Skatepark ") + (nahe || stadt),
+        adresse: genau ? `${genau}, ${ortsname}` : nahe ? `Nähe ${nahe}, ${ortsname}` : ortsname };
     });
     for (let i = 0; i < liste.length; i += 100) {
       const teil = liste.slice(i, i + 100);
@@ -147,6 +163,7 @@ $("suche").onsubmit = async e => {
     spots = liste;
     $("status").textContent = `${spots.length} Plätze rund um ${stadt} · © OpenStreetMap, Wetter: Open-Meteo`;
     zeigen();
+    commonsFotos(spots);
   } catch (err) {
     if (meins === lauf) $("status").textContent = "Der Suchdienst antwortet gerade nicht. Bitte gleich noch einmal versuchen.";
   }
