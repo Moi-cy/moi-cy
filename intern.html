@@ -1,0 +1,118 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moi-cy Intern</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #050505;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+.container {
+  width: 90%;
+  max-width: 380px;
+  text-align: center;
+  background: #111;
+  padding: 35px 25px;
+  border: 1px solid #222;
+}
+
+h1 {
+  color: #168cff;
+  margin-bottom: 10px;
+}
+
+p {
+  color: #aaa;
+}
+
+input {
+  width: 100%;
+  padding: 14px;
+  margin: 20px 0 12px;
+  background: #050505;
+  border: 1px solid #333;
+  color: white;
+  font-size: 16px;
+  text-align: center;
+}
+
+button {
+  width: 100%;
+  padding: 14px;
+  background: #168cff;
+  color: white;
+  border: none;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #006bd6;
+}
+
+#erfolg {
+  display: none;
+  font-size: 22px;
+  color: #168cff;
+  margin-top: 25px;
+}
+
+#fehler {
+  color: #ff4545;
+  display: none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container" id="login">
+  <h1>Moi-cy Intern</h1>
+  <p>Bitte Zugangscode eingeben.</p>
+
+  <input
+    type="password"
+    id="code"
+    placeholder="Zugangscode"
+  >
+
+  <button onclick="pruefen()">FREISCHALTEN</button>
+
+  <p id="fehler">Falscher Code!</p>
+</div>
+
+<div class="container" id="erfolg">
+  <h1>Wow!</h1>
+  <p>Wow, du hast es geschafft! 🎉</p>
+</div>
+
+<script>
+function pruefen() {
+  const code = document.getElementById("code").value;
+
+  if (code === "180111mwm") {
+    document.getElementById("login").style.display = "none";
+    document.getElementById("erfolg").style.display = "block";
+  } else {
+    document.getElementById("fehler").style.display = "block";
+  }
+}
+</script>
+
+</body>
+</html>
