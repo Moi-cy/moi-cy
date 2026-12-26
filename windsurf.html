@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Windsurf-Karte | Moi-cy</title>
 <link href="https://fonts.googleapis.com/css2?family=Sedgwick+Ave+Display&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 body{margin:0;background:#050505;color:#f5f5f5;font-family:Arial,sans-serif}
-header,.bar,main{padding:8px 14px}
-header a{color:#fff;text-decoration:none;font:40px "Sedgwick Ave Display",cursive;display:inline-flex;gap:10px;align-items:center}
+.wkopf,.bar,main{padding:8px 14px}
+.wkopf a{color:#fff;text-decoration:none;font:40px "Sedgwick Ave Display",cursive;display:inline-flex;gap:10px;align-items:center}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-input,select,button{padding:11px;background:#111;color:#fff;border:1px solid #333;border-radius:4px;font-weight:700;font-size:15px}
-button{background:#168cff;cursor:pointer}button.aus{background:#333}
+.bar input,.bar select,.bar button,#panel button,.steuer select,.steuer button{padding:11px;background:#111;color:#fff;border:1px solid #333;border-radius:4px;font-weight:700;font-size:15px}
+.bar button,#panel button,.steuer button{background:#168cff;cursor:pointer}.steuer button.aus{background:#333}
 #zeit{flex:1 1 180px;padding:0}#ort{flex:1 1 180px}
 main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}
 #map,#panel{height:74vh}#panel{overflow:auto}
@@ -24,7 +25,8 @@ main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}
 .werte div{background:#111;padding:10px 4px;text-align:center;font-size:11px;color:#aaa}
 .werte b{display:block;font-size:17px;color:#fff;margin-top:4px}
 .scroll{overflow-x:auto;background:#111}
-canvas#chart{width:100%;min-width:640px;display:block}
+canvas#chart{width:1500px;height:270px;display:block}
+#schieber{width:100%;margin:8px 0;accent-color:#168cff}
 table{width:100%;border-collapse:collapse;font-size:13px;text-align:center;white-space:nowrap}
 td,th{padding:6px 4px;border-bottom:1px solid #222}
 small{color:#999}
@@ -32,8 +34,9 @@ small{color:#999}
 </style>
 </head>
 <body>
-<header><a href="index.html">
-<svg width="46" height="46" viewBox="0 0 54 54" aria-hidden="true"><path d="M27 4C47 14 47 32 28 40Z" fill="#168cff" stroke="#fff" stroke-width="2"/><path d="M26 3L27 45M15 27L40 30" stroke="#fff" stroke-width="2.5"/><path d="M8 45Q27 52 48 43" stroke="#fff" stroke-width="4" fill="none"/></svg>Moi-cy Windsurf</a></header>
+<div id="site-header"></div>
+<div class="wkopf"><a href="index.html">
+<svg width="46" height="46" viewBox="0 0 54 54" aria-hidden="true"><path d="M27 4C47 14 47 32 28 40Z" fill="#168cff" stroke="#fff" stroke-width="2"/><path d="M26 3L27 45M15 27L40 30" stroke="#fff" stroke-width="2.5"/><path d="M8 45Q27 52 48 43" stroke="#fff" stroke-width="4" fill="none"/></svg>Moi-cy Windsurf</a></div>
 <form class="bar" id="suche">
   <input id="ort" type="search" placeholder="Ort in Europa"><button>SUCHEN</button>
   <select id="level"><option value="8,16">Anfänger</option><option value="13,26" selected>Fortgeschritten</option><option value="20,35">Profi</option></select>
@@ -44,6 +47,8 @@ small{color:#999}
 <div class="bar"><small id="status">Lade Daten …</small></div>
 <main><div id="map"></div><div id="panel"></div></main>
 <div class="bar"><small>🟢 gut · 🟡 grenzwertig · ⚪ Flaute · 🔴 zu stark. Die Bewertung berücksichtigt keine örtlichen Sicherheitsbedingungen (ablandiger Wind, Strömung, Gewitter, Verbote). Vorher vor Ort prüfen. Wetterdaten: Open-Meteo.com (CC BY 4.0).</small></div>
+<div id="site-footer"></div>
+<script src="script.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 (() => {
@@ -64,8 +69,10 @@ let spots = [...BASIS], wahl = null, mitte = null, eigener = null;
 const merke = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const lies = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const esc = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-const map = L.map("map").setView([48, 8], 4);
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap · Wetter: Open-Meteo" }).addTo(map);
+const map = L.map("map", { maxBounds: [[-85, -180], [85, 180]], maxBoundsViscosity: 1 }).setView([48, 8], 4);
+const randZoom = () => { const g = map.getSize(); map.setMinZoom(Math.ceil(Math.log2(Math.max(g.x, g.y, 256) / 256))); };
+randZoom(); map.on("resize", randZoom);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, noWrap: true, attribution: "© OpenStreetMap · Wetter: Open-Meteo" }).addTo(map);
 const ebene = L.layerGroup().addTo(map);
 
 /* ---------- Datenmanagement: Cache, Bündelung, Warteschlange ---------- */
@@ -80,7 +87,7 @@ let cache = {}, fehler = {};
 try { cache = JSON.parse(lies("moicyWind2")) || {}; } catch (e) {}
 const key = (art, p) => `${art}:${(+p.lat).toFixed(2)},${(+p.lon).toFixed(2)}`;
 const eintrag = (art, p) => cache[key(art, p)];
-const offen = new Map(), schlange = {}, sperre = {};
+const offen = new Map(), schlange = {};
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
 async function json(url, optionen) {
@@ -97,6 +104,7 @@ function speichern() {
     if (/^(wind|welle):/.test(k) && Date.now() - v.t < 86400e3) klein[k] = v;
   merke("moicyWind2", JSON.stringify(klein));
 }
+const sperre = {};
 async function paket(art, punkte) {
   const a = ARTEN[art];
   const url = `${a.url}?latitude=${punkte.map(p => (+p.lat).toFixed(2))}&longitude=${punkte.map(p => (+p.lon).toFixed(2))}&timeformat=unixtime&${a.q}`;
@@ -139,7 +147,7 @@ function wert(e, name, t) {
   const h = e?.d.hourly;
   return h ? h[name]?.[Math.round((t - h.time[0]) / 3600)] ?? null : null;
 }
-const EINHEITEN = { Bft: 0, kn: 1, "km/h": 1.852, "m/s": 0.514444, mph: 1.15078 };
+const EINHEITEN = { kn: 1, "km/h": 1.852, "m/s": 0.514444, mph: 1.15078, Bft: 0 };
 const zahl = kn => $("einheit").value === "Bft"
   ? [1,4,7,11,17,22,28,34,41,48,56,64].filter(g => kn >= g).length
   : Math.round(kn * EINHEITEN[$("einheit").value]);
@@ -238,37 +246,50 @@ function detail() {
   P.innerHTML = `${kopf}<b style="color:${u[0]}">${u[1]}</b> <small>${stand(e)} · Ortszeit ${esc(w.timezone)}</small>
     <div class="werte">${felder.map(f => `<div>${f[0]}<b>${f[1]}</b></div>`).join("")}</div>
     <p>72 Stunden: <span style="color:#168cff">■ Wind</span> <span style="color:#ff9f43">■ Böen</span> · grün = dein Bereich</p>
-    <div class="scroll"><canvas id="chart" width="900" height="270"></canvas></div>
+    <div class="scroll"><canvas id="chart" width="1500" height="270"></canvas></div>
+    <input type="range" id="schieber" min="0" value="0" aria-label="Tagesverlauf verschieben">
     <p>7 Tage (3-Stunden-Takt)</p>
     <div class="scroll"><table><tr><th>Zeit</th><th>Wind</th><th>Böen</th><th>Richtung</th><th>Luft</th><th>Regen</th><th>Welle</th></tr>${zeilen}</table></div>
     <p><a style="color:#168cff" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}">Route planen</a></p>`;
   zurueck(); P.scrollTop = oben;
   diagramm(e, orts);
-  P.querySelector(".scroll").scrollLeft = alt;
+  const rolle = P.querySelector(".scroll"), balken = $("schieber");
+  balken.max = Math.max(0, rolle.scrollWidth - rolle.clientWidth);
+  rolle.scrollLeft = balken.value = alt;
+  balken.oninput = () => rolle.scrollLeft = balken.value;
+  rolle.onscroll = () => balken.value = rolle.scrollLeft;
 }
 function diagramm(e, orts) {
   const c = $("chart").getContext("2d"), h = e.d.hourly, einheit = $("einheit").value;
-  const um = kn => einheit === "Bft" ? zahl(kn) : kn * EINHEITEN[einheit];
+  const um = kn => {
+    if (einheit !== "Bft") return kn * EINHEITEN[einheit];
+    const g = [0,1,4,7,11,17,22,28,34,41,48,56,64];
+    const i = g.findLastIndex(v => kn >= v);
+    return i >= 12 ? 12 : i + (kn - g[i]) / (g[i + 1] - g[i]);
+  };
   const teil = { Bft: 1, kn: 10, "km/h": 20, "m/s": 5, mph: 10 }[einheit];
   const ab = Math.max(0, Math.floor((Date.now() / 1000 - h.time[0]) / 3600));
   const max = Math.ceil(Math.max(um(30), ...h.wind_gusts_10m.slice(ab, ab + 73).map(v => um(v || 0))) / teil) * teil;
-  const x = n => 50 + n * 11.6, y = v => 200 - v / max * 180, [min, hoch] = grenzen();
+  const x = n => 50 + n * 20, y = v => 200 - v / max * 180, [min, hoch] = grenzen();
   c.font = "13px Arial"; c.textAlign = "center";
   c.fillStyle = "rgba(46,204,113,.18)";
-  c.fillRect(50, y(Math.min(um(hoch), max)), 835, y(um(min)) - y(Math.min(um(hoch), max)));
+  c.fillRect(50, y(Math.min(um(hoch), max)), 1440, y(um(min)) - y(Math.min(um(hoch), max)));
   for (let v = 0; v <= max; v += teil) {
-    c.fillStyle = "#333"; c.fillRect(50, y(v), 835, 1);
+    c.fillStyle = "#333"; c.fillRect(50, y(v), 1440, 1);
     c.fillStyle = "#aaa"; c.fillText(v, 24, y(v) + 4);
   }
   c.fillText(einheit, 24, 12);
   for (const [name, farbe] of [["wind_speed_10m", "#168cff"], ["wind_gusts_10m", "#ff9f43"]]) {
     c.strokeStyle = farbe; c.lineWidth = 3; c.beginPath();
-    let los = false;
+    const p = [];
     for (let n = 0; n <= 72; n++) {
       const v = h[name][ab + n];
-      if (v == null) { los = false; continue; }
-      los ? c.lineTo(x(n), y(um(v))) : c.moveTo(x(n), y(um(v)));
-      los = true;
+      if (v != null) p.push([x(n), y(um(v))]);
+    }
+    if (p.length) c.moveTo(...p[0]);
+    for (let i = 0; i < p.length - 1; i++) {
+      const a = p[i - 1] || p[i], b = p[i], d = p[i + 1], e2 = p[i + 2] || d;
+      c.bezierCurveTo(b[0] + (d[0] - a[0]) / 6, b[1] + (d[1] - a[1]) / 6, d[0] - (e2[0] - b[0]) / 6, d[1] - (e2[1] - b[1]) / 6, d[0], d[1]);
     }
     c.stroke();
   }
@@ -302,22 +323,16 @@ steuer.addTo(map);
 
 const bild = document.createElement("canvas"); bild.id = "welt"; map.getContainer().appendChild(bild);
 const ctx = bild.getContext("2d");
-const meerBild = document.createElement("canvas"); map.getContainer().appendChild(meerBild);
-meerBild.style.cssText = "position:absolute;left:0;top:0;z-index:440;pointer-events:none";
-const mtx = meerBild.getContext("2d");
 let B = 0, H = 0, raster = [], schritt = 1, feld = [], spalten = 0, teilchen = [], wellen = [], bewegt = false;
 const ZELLE = 40;
 const ort = () => ({ x: Math.random() * B, y: Math.random() * H, alter: Math.random() * 3 });
 
 function anpassen() {
   const g = map.getSize(), d = Math.min(devicePixelRatio || 1, 2);
-  B = g.x; H = g.y;
-  for (const [c, k] of [[bild, ctx], [meerBild, mtx]]) {
-    c.width = B * d; c.height = H * d; c.style.width = B + "px"; c.style.height = H + "px";
-    k.setTransform(d, 0, 0, d, 0, 0);
-  }
+  B = g.x; H = g.y; bild.width = B * d; bild.height = H * d;
+  bild.style.width = B + "px"; bild.style.height = H + "px"; ctx.setTransform(d, 0, 0, d, 0, 0);
   teilchen = Array.from({ length: Math.min(600, Math.round(B * H / 1100)) }, ort);
-  wellen = Array.from({ length: Math.min(90, Math.round(B * H / 6000)) }, ort);
+  wellen = Array.from({ length: Math.min(120, Math.round(B * H / 4000)) }, ort);
 }
 // festes Gitter in Grad: beim Verschieben werden Punkte wiederverwendet
 function gitter() {
@@ -365,7 +380,6 @@ function animieren(t) {
   ctx.globalCompositeOperation = "destination-out";
   ctx.fillStyle = `rgba(0,0,0,${Math.min(1, dt * 7)})`; ctx.fillRect(0, 0, B, H);
   ctx.globalCompositeOperation = "source-over";
-  mtx.clearRect(0, 0, B, H);
   if (bewegt) return;
   if (an.wind) {
     ctx.strokeStyle = "rgba(15,35,90,.85)"; ctx.lineWidth = 1.5; ctx.beginPath();
@@ -380,33 +394,18 @@ function animieren(t) {
     ctx.stroke();
   }
   if (an.welle) {
-    mtx.lineCap = "round";
+    ctx.strokeStyle = "#168cff"; ctx.lineWidth = 2;
     for (const p of wellen) {
       const w = bei(p)?.welle;
       p.alter += dt;
-      if (p.alter > 3 || raus(p)) Object.assign(p, ort(), { alter: 0 });
-      else if (w) welleMalen(p, w, dt);
+      if (p.alter > 1.5 || raus(p)) Object.assign(p, ort(), { alter: 0 });
+      else if (w) {
+        const h = Math.min(w.hoehe, 4), v = 15 + h * 12, a = w.r - Math.PI / 2;
+        p.x += Math.sin(w.r) * v * dt; p.y -= Math.cos(w.r) * v * dt;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4 + h * 2, a - 0.8, a + 0.8); ctx.stroke();
+      }
     }
   }
-}
-// geschwungener Wellenkamm mit Schaumkante, blendet weich ein und aus
-function welleMalen(p, w, dt) {
-  const h = Math.min(w.hoehe, 4), v = 10 + h * 9, l = 9 + h * 4;
-  p.x += Math.sin(w.r) * v * dt; p.y -= Math.cos(w.r) * v * dt;
-  mtx.save(); mtx.translate(p.x, p.y); mtx.rotate(w.r);
-  mtx.globalAlpha = Math.max(0, Math.sin(Math.PI * p.alter / 3));
-  const kamm = (y, breite, dicke, farbe) => {
-    mtx.strokeStyle = farbe; mtx.lineWidth = dicke; mtx.beginPath();
-    mtx.moveTo(-breite, y + 4);
-    mtx.bezierCurveTo(-breite / 2, y + 3, -breite / 2, y - 3, 0, y - 3);
-    mtx.bezierCurveTo(breite / 2, y - 3, breite / 2, y + 3, breite, y + 4);
-    mtx.stroke();
-  };
-  const farbe = w.hoehe < 0.5 ? "#35b6ff" : w.hoehe < 1.5 ? "#0a6fe0" : "#3b2fb5";
-  kamm(0, l, 3 + h, farbe);
-  kamm(-2, l * 0.8, 1.2, "#fff");
-  kamm(7, l * 0.6, 1.5, farbe);
-  mtx.restore();
 }
 
 /* ---------- Laden ---------- */
@@ -419,7 +418,7 @@ function laden() {
   if (an.welle) holen("welle", raster).then(neuZeichnen);
 }
 let timer;
-map.on("movestart zoomstart", () => { bewegt = true; clearTimeout(timer); ctx.clearRect(0, 0, B, H); mtx.clearRect(0, 0, B, H); });
+map.on("movestart zoomstart", () => { bewegt = true; clearTimeout(timer); ctx.clearRect(0, 0, B, H); });
 map.on("moveend", () => {
   bewegt = false; gitter(); neuZeichnen();
   clearTimeout(timer); timer = setTimeout(laden, 1200);
@@ -485,11 +484,7 @@ if (!$("level").value) $("level").value = "13,26";
 $("level").onchange = () => { merke("moicyLevel", $("level").value); zeigen(); };
 $("zeit").oninput = neuZeichnen;
 $("strand").onchange = laden;
-setInterval(() => {
-  if (document.hidden) return;
-  laden();
-  if (wahl) Promise.all(["detail", "meer"].map(a => holen(a, [wahl]))).then(zeigen);
-}, 15 * 60e3);
+setInterval(() => { if (document.hidden) return; laden(); if (wahl) Promise.all(["detail", "meer"].map(a => holen(a, [wahl]))).then(zeigen); }, 15 * 60e3);
 anpassen(); laden(); requestAnimationFrame(animieren);
 })();
 </script>
