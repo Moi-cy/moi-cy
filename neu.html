@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windtest | Moi-cy</title>
+<link href="https://fonts.googleapis.com/css2?family=Sedgwick+Ave+Display&display=swap" rel="stylesheet">
+<style>
+body{margin:0;padding:16px;background:#050505;color:#fff;font-family:Arial,sans-serif}
+h1{font:400 44px "Sedgwick Ave Display",cursive;margin:0 0 12px}
+form{display:flex;gap:8px;flex-wrap:wrap}
+input,button,select{padding:12px;background:#111;color:#fff;border:1px solid #333;font-weight:700}
+button{background:#168cff}
+#box{overflow-x:auto;border:1px solid #222}
+table{border-collapse:collapse;text-align:center;white-space:nowrap;font-size:13px}
+td,th{padding:8px 10px;border-right:1px solid #222;border-bottom:1px solid #222}
+th{position:sticky;left:0;background:#111;text-align:left}
+.tag{border-left:3px solid #168cff}
+.p{display:inline-block;font-size:20px;font-weight:900}
+</style>
+</head>
+<body>
+<h1>Moi-cy Windtest</h1>
+<form id="suche">
+  <input id="ort" placeholder="Ort suchen" value="Wulfen, Fehmarn" required>
+  <select id="einheit"><option>Bft</option><option>kn</option><option>km/h</option></select>
+  <button>ANZEIGEN</button>
+</form>
+<p id="status">Lädt …</p>
+<div id="box"></div>
+<script>
+const $ = id => document.getElementById(id);
+let daten = null;
+const holen = async url => {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("Fehler " + r.status);
+  return r.json();
+};
+const tempo = kn => {
+  if (kn == null) return "–";
+  const e = $("einheit").value;
+  if (e === "Bft") return [1,4,7,11,17,22,28,34,41,48,56,64].filter(g => kn >= g).length;
+  return Math.round(e === "kn" ? kn : kn * 1.852);
+};
+const farbe = kn => kn == null ? "#222" : kn < 7 ? "#dfe8f0" : kn < 11 ? "#9fe0ff" : kn < 17 ? "#5fe08a" : kn < 22 ? "#ffe04a" : kn < 28 ? "#ff9f43" : kn < 34 ? "#ff5a5a" : "#c86bff";
+const pfeil = g => g == null ? "–" : `<span class="p" style="transform:rotate(${g + 180}deg)">↑</span>`;
+
+function zeigen() {
+  if (!daten) return;
+  const { w, m } = daten, h = w.hourly;
+  const idx = h.time.map((t, i) => i).filter(i => i % 3 === 0 && h.time[i] * 1000 > Date.now() - 3 * 3600e3);
+  const zeit = (i, o) => new Date(h.time[i] * 1000).toLocaleString("de-DE", { ...o, timeZone: w.timezone });
+  const meer = (name, i) => {
+    const n = m ? m.hourly.time.indexOf(h.time[i]) : -1;
+    return n < 0 ? null : m.hourly[name][n];
+  };
+  let vorher = "";
+  const neu = idx.map(i => {
+    const tag = zeit(i, { weekday: "short", day: "numeric", month: "numeric" });
+    const wechsel = tag !== vorher;
+    vorher = tag;
+    return wechsel ? tag : "";
+  });
+  const zeile = (titel, inhalt, stil = () => "") => `<tr><th>${titel}</th>` +
+    idx.map((i, n) => `<td class="${neu[n] ? "tag" : ""}" style="${stil(i)}">${inhalt(i, n)}</td>`).join("") + "</tr>";
+  const bunt = feld => i => `background:${farbe(h[feld][i])};color:#000;font-weight:900`;
+  $("box").innerHTML = "<table>" +
+    zeile("Tag", (i, n) => neu[n]) +
+    zeile("Uhr", i => zeit(i, { hour: "2-digit" })) +
+    zeile("Wind " + $("einheit").value, i => tempo(h.wind_speed_10m[i]), bunt("wind_speed_10m")) +
+    zeile("Böen", i => tempo(h.wind_gusts_10m[i]), bunt("wind_gusts_10m")) +
+    zeile("Richtung", i => pfeil(h.wind_direction_10m[i])) +
+    zeile("Welle m", i => meer("wave_height", i) ?? "–") +
+    zeile("Periode s", i => meer("wave_period", i) ?? "–") +
+    zeile("Luft °C", i => h.temperature_2m[i] == null ? "–" : Math.round(h.temperature_2m[i])) +
+    zeile("Regen mm", i => h.precipitation[i] ?? "–") +
+    "</table>";
+}
+
+async function suchen() {
+  $("status").textContent = "Lädt …";
+  try {
+    const g = await holen("https://photon.komoot.io/api/?limit=1&lang=de&q=" + encodeURIComponent($("ort").value));
+    if (!g.features.length) return $("status").textContent = "Ort nicht gefunden.";
+    const [lon, lat] = g.features[0].geometry.coordinates;
+    const basis = `latitude=${lat}&longitude=${lon}&timeformat=unixtime&forecast_days=7`;
+    const [w, m] = await Promise.all([
+      holen(`https://api.open-meteo.com/v1/forecast?${basis}&timezone=auto&wind_speed_unit=kn&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,precipitation`),
+      holen(`https://marine-api.open-meteo.com/v1/marine?${basis}&hourly=wave_height,wave_period`).catch(() => null)
+    ]);
+    daten = { w, m };
+    $("status").textContent = g.features[0].properties.name + " · Daten: Open-Meteo.com";
+    zeigen();
+  } catch (e) {
+    $("status").textContent = "Daten gerade nicht erreichbar (" + e.message + ").";
+  }
+}
+$("suche").onsubmit = e => { e.preventDefault(); suchen(); };
+$("einheit").onchange = zeigen;
+suchen();
+</script>
+</body>
+</html>
