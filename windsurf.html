@@ -8,340 +8,490 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 body{margin:0;background:#050505;color:#f5f5f5;font-family:Arial,sans-serif}
-header,.bar,main{padding:10px 16px}
-header a{color:#fff;text-decoration:none;font:44px "Sedgwick Ave Display",cursive;display:inline-flex;gap:10px;align-items:center}
+header,.bar,main{padding:8px 14px}
+header a{color:#fff;text-decoration:none;font:40px "Sedgwick Ave Display",cursive;display:inline-flex;gap:10px;align-items:center}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-input,select,button{padding:11px;background:#111;color:#fff;border:1px solid #333;font-weight:700}
-button{background:#168cff;cursor:pointer}
-#zeit{flex:1 1 200px}
-main{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}
-#map{height:74vh}
-#panel{height:74vh;overflow:auto;min-width:0}
+input,select,button{padding:11px;background:#111;color:#fff;border:1px solid #333;border-radius:4px;font-weight:700;font-size:15px}
+button{background:#168cff;cursor:pointer}button.aus{background:#333}
+#zeit{flex:1 1 180px;padding:0}#ort{flex:1 1 180px}
+main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}
+#map,#panel{height:74vh}#panel{overflow:auto}
+.steuer{background:#050505e6;padding:6px;display:flex;flex-wrap:wrap;gap:6px;max-width:260px}
+#welt{position:absolute;inset:0;z-index:450;pointer-events:none}
 .spot{background:#111;border-left:6px solid;padding:12px;margin-bottom:8px;cursor:pointer;line-height:1.6}
 .pf{display:inline-block;font-weight:900}
 .werte{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
-.werte div{background:#111;padding:10px;text-align:center;font-size:12px;color:#aaa}
-.werte b{display:block;font-size:20px;color:#fff;margin-top:4px}
+.werte div{background:#111;padding:10px 4px;text-align:center;font-size:11px;color:#aaa}
+.werte b{display:block;font-size:17px;color:#fff;margin-top:4px}
 .scroll{overflow-x:auto;background:#111}
-table{width:100%;border-collapse:collapse;font-size:13px;text-align:center}
-td,th{padding:6px 3px;border-bottom:1px solid #222}
-.wm{width:40px;height:40px;border-radius:50%;border:2px solid #fff;color:#000;font:900 11px/1 Arial;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.wm span{font-size:19px}
-@media(max-width:850px){main{grid-template-columns:1fr}#map{height:52vh}#panel{height:auto}}
+canvas#chart{width:100%;min-width:640px;display:block}
+table{width:100%;border-collapse:collapse;font-size:13px;text-align:center;white-space:nowrap}
+td,th{padding:6px 4px;border-bottom:1px solid #222}
+small{color:#999}
+@media(max-width:850px){main{grid-template-columns:minmax(0,1fr)}#map{height:60vh}#panel{height:auto}}
 </style>
 </head>
 <body>
 <header><a href="index.html">
-  <svg width="50" height="50" viewBox="0 0 54 54" aria-hidden="true"><path d="M27 4C47 14 47 32 28 40Z" fill="#168cff" stroke="#fff" stroke-width="2"/><path d="M26 3L27 45M15 27L40 30" stroke="#fff" stroke-width="2.5"/><path d="M8 45Q27 52 48 43" stroke="#fff" stroke-width="4" fill="none"/></svg>
-  Moi-cy Windsurf</a></header>
+<svg width="46" height="46" viewBox="0 0 54 54" aria-hidden="true"><path d="M27 4C47 14 47 32 28 40Z" fill="#168cff" stroke="#fff" stroke-width="2"/><path d="M26 3L27 45M15 27L40 30" stroke="#fff" stroke-width="2.5"/><path d="M8 45Q27 52 48 43" stroke="#fff" stroke-width="4" fill="none"/></svg>Moi-cy Windsurf</a></header>
 <form class="bar" id="suche">
   <input id="ort" type="search" placeholder="Ort in Europa"><button>SUCHEN</button>
   <select id="level"><option value="8,16">Anfänger</option><option value="13,26" selected>Fortgeschritten</option><option value="20,35">Profi</option></select>
-  <select id="einheit"><option value="1,kn">Knoten</option><option value="1.852,km/h">km/h</option><option value="bft,Bft">Beaufort</option></select>
   <button type="button" id="mehr">MEHR SPOTS HIER</button>
-  <input id="zeit" type="range" min="0" max="72" step="3" value="0"><b id="wann">Jetzt</b>
+  <label><input type="checkbox" id="strand" checked> Strände/Buchten</label>
 </form>
-<div class="bar" id="status">Lade Winddaten …</div>
+<div class="bar"><input id="zeit" type="range" min="0" max="72" step="1" value="0" aria-label="Vorhersagezeit"><b id="wann"></b></div>
+<div class="bar"><small id="status">Lade Daten …</small></div>
 <main><div id="map"></div><div id="panel"></div></main>
+<div class="bar"><small>🟢 gut · 🟡 grenzwertig · ⚪ Flaute · 🔴 zu stark. Die Bewertung berücksichtigt keine örtlichen Sicherheitsbedingungen (ablandiger Wind, Strömung, Gewitter, Verbote). Vorher vor Ort prüfen. Wetterdaten: Open-Meteo.com (CC BY 4.0).</small></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
+(() => {
+"use strict";
 const $ = id => document.getElementById(id);
-const map = L.map("map").setView([48, 8], 4);
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap · Wetter: Open-Meteo" }).addTo(map);
-const ebene = L.layerGroup().addTo(map);
-let spots = [
-  ["Tarifa",36.05,-5.65],["St. Peter-Ording",54.31,8.60],["Fehmarn Gold",54.44,11.13],["Rügen Suhrendorf",54.46,13.14],
-  ["Brouwersdam",51.76,3.85],["Klitmøller",57.04,8.48],["Hvide Sande",56.00,8.12],["Leucate La Franqui",42.94,3.05],
-  ["Hyères Almanarre",43.06,6.12],["Torbole, Gardasee",45.87,10.87],["Silvaplana",46.45,9.79],["Podersdorf",47.86,16.82],
-  ["Walchensee",47.59,11.33],["Jastarnia, Hel",54.70,18.67],["Vassiliki",38.63,20.61],["Prasonisi",35.89,27.76],
-  ["Guincho",38.73,-9.47],["Sotavento",28.13,-14.24],["Pozo Izquierdo",27.83,-15.42]
+const BASIS = [
+  ["Tarifa",36.05,-5.65],["St. Peter-Ording",54.31,8.60],["Fehmarn Gold",54.44,11.13],["Wulfener Hals, Fehmarn",54.41,11.18],
+  ["Rügen Suhrendorf",54.46,13.14],["Brouwersdam",51.76,3.85],["Workum",52.97,5.42],["Klitmøller",57.04,8.48],["Hvide Sande",56.00,8.12],
+  ["Jastarnia, Hel",54.70,18.67],["Wissant",50.89,1.66],["Leucate La Franqui",42.94,3.05],["Gruissan",43.10,3.11],["Hyères Almanarre",43.06,6.12],
+  ["Torbole, Gardasee",45.87,10.87],["Silvaplana",46.45,9.79],["Urnersee Isleten",46.92,8.59],["Podersdorf",47.86,16.82],["Walchensee",47.59,11.33],
+  ["Porto Pollo",41.19,9.32],["Lo Stagnone",37.87,12.46],["Bol, Brač",43.26,16.64],["Viganj",42.98,17.10],["Vassiliki",38.63,20.61],
+  ["Prasonisi",35.89,27.76],["Afiartis, Karpathos",35.43,27.15],["Mikri Vigla, Naxos",37.02,25.36],["Golden Beach, Paros",37.01,25.24],
+  ["Alaçatı",38.26,26.38],["Guincho",38.73,-9.47],["Sotavento",28.13,-14.24],["Corralejo Flag Beach",28.71,-13.85],["El Médano",28.04,-16.54],
+  ["Pozo Izquierdo",27.83,-15.42],["Tiree",56.50,-6.92],["Rhosneigr",53.23,-4.52],["West Wittering",50.77,-0.91]
 ].map(([name, lat, lon]) => ({ name, lat, lon }));
-let mitte = null, wahl = null;
+let spots = [...BASIS], wahl = null, mitte = null, eigener = null;
 
-const holen = async (url, o) => { const r = await fetch(url, o); if (!r.ok) throw new Error(r.status); return r.json(); };
-const esc = t => String(t).replace(/[<>&"]/g, "");
-const grenzen = () => $("level").value.split(",").map(Number);
-const tempo = kn => {
-  const [f, e] = $("einheit").value.split(",");
-  if (f === "bft") return [1,4,7,11,17,22,28,34,41,48,56,64].filter(g => kn >= g).length + " " + e;
-  return Math.round(kn * f) + " " + e;
-};
-const himmelsrichtung = g => ["N","NO","O","SO","S","SW","W","NW"][Math.round(g / 45) % 8];
-const pfeil = g => `<span class="pf" style="transform:rotate(${g + 180}deg)">↑</span>`;
-const farbe = (kn, boe) => {
-  const [min, max] = grenzen();
-  return kn > max || boe > max + 12 ? "#e8334a" : kn >= min ? "#2ecc71" : kn >= min - 3 ? "#ffd23f" : "#999999";
-};
-const urteil = { "#e8334a": "Zu stark", "#2ecc71": "Gut", "#ffd23f": "Grenzwertig", "#999999": "Flaute" };
-const start = h => Math.max(0, h.time.findIndex(t => t * 1000 > Date.now() - 3600000));
+const merke = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const lies = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const esc = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+const map = L.map("map").setView([48, 8], 4);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap · Wetter: Open-Meteo" }).addTo(map);
+const ebene = L.layerGroup().addTo(map);
 
-async function wind(liste) {
-  for (let i = 0; i < liste.length; i += 100) {
-    const teil = liste.slice(i, i + 100);
-    const d = await holen(`https://api.open-meteo.com/v1/forecast?latitude=${teil.map(s => s.lat)}&longitude=${teil.map(s => s.lon)}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m&wind_speed_unit=kn&timeformat=unixtime&forecast_days=4`);
-    [].concat(d).forEach((x, n) => teil[n].h = x.hourly);
+/* ---------- Datenmanagement: Cache, Bündelung, Warteschlange ---------- */
+const FORECAST = "https://api.open-meteo.com/v1/forecast", MARINE = "https://marine-api.open-meteo.com/v1/marine";
+const ARTEN = {
+  wind: { url: FORECAST, ttl: 3600e3, q: "forecast_days=4&wind_speed_unit=kn&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m" },
+  welle: { url: MARINE, ttl: 10800e3, q: "forecast_days=4&hourly=wave_height,wave_direction" },
+  detail: { url: FORECAST, ttl: 3600e3, q: "forecast_days=7&timezone=auto&wind_speed_unit=kn&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,precipitation,pressure_msl&daily=sunrise,sunset" },
+  meer: { url: MARINE, ttl: 10800e3, q: "forecast_days=7&hourly=wave_height,wave_period,wave_direction,sea_surface_temperature" }
+};
+let cache = {}, fehler = {};
+try { cache = JSON.parse(lies("moicyWind2")) || {}; } catch (e) {}
+const key = (art, p) => `${art}:${(+p.lat).toFixed(2)},${(+p.lon).toFixed(2)}`;
+const eintrag = (art, p) => cache[key(art, p)];
+const offen = new Map(), schlange = {}, sperre = {};
+const pause = ms => new Promise(r => setTimeout(r, ms));
+
+async function json(url, optionen) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 25000);
+  try {
+    const r = await fetch(url, { ...optionen, signal: c.signal });
+    if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { status: r.status });
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+function speichern() {
+  const klein = {};
+  for (const [k, v] of Object.entries(cache))
+    if (/^(wind|welle):/.test(k) && Date.now() - v.t < 86400e3) klein[k] = v;
+  merke("moicyWind2", JSON.stringify(klein));
+}
+async function paket(art, punkte) {
+  const a = ARTEN[art];
+  const url = `${a.url}?latitude=${punkte.map(p => (+p.lat).toFixed(2))}&longitude=${punkte.map(p => (+p.lon).toFixed(2))}&timeformat=unixtime&${a.q}`;
+  for (const warte of [4000, 20000, 0]) {
+    if (Date.now() < (sperre[a.url] || 0)) return;
+    try {
+      const d = [].concat(await json(url));
+      punkte.forEach((p, i) => { if (d[i]?.hourly) cache[key(art, p)] = { t: Date.now(), d: d[i] }; });
+      delete fehler[art]; speichern(); return;
+    } catch (e) {
+      fehler[art] = e.status === 429 ? "Abruflimit erreicht (429)" : e.status ? "Serverfehler " + e.status : "keine Verbindung";
+      if (e.status && e.status < 500 && e.status !== 429) return; // Anfragefehler nicht wiederholen
+      if (!warte) { sperre[a.url] = Date.now() + 120000; return; }
+      await pause(warte);
+    }
   }
 }
-
-function zeigen() {
-  ebene.clearLayers();
-  const daten = spots.filter(s => s.h).map(s => {
-    const i = start(s.h) + Number($("zeit").value), kn = s.h.wind_speed_10m[i], boe = s.h.wind_gusts_10m[i];
-    return { s, i, kn, boe, g: s.h.wind_direction_10m[i], f: farbe(kn, boe) };
-  });
-  if (daten.length) $("wann").textContent = $("zeit").value === "0" ? "Jetzt" :
-    new Date(daten[0].s.h.time[daten[0].i] * 1000).toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" });
-  for (const d of daten) {
-    const icon = L.divIcon({ className: "", iconSize: [44, 44], html: `<div class="wm" style="background:${d.f};${d.s === wahl ? "outline:4px solid #168cff" : ""}"><span class="pf" style="transform:rotate(${d.g + 180}deg)">↑</span>${tempo(d.kn)}</div>` });
-    L.marker([d.s.lat, d.s.lon], { icon, title: d.s.name }).on("click", () => waehlen(d.s)).addTo(ebene);
+function holen(art, punkte) {
+  const a = ARTEN[art], warten = [], neu = [];
+  for (const p of punkte) {
+    const k = key(art, p), v = cache[k];
+    if (offen.has(k)) warten.push(offen.get(k));
+    else if ((!v || Date.now() - v.t > a.ttl) && !neu.some(q => key(art, q) === k)) neu.push(p);
   }
-  if (wahl) return;
-  daten.sort((a, b) => mitte ? mitte.distanceTo([a.s.lat, a.s.lon]) - mitte.distanceTo([b.s.lat, b.s.lon]) : (b.f === "#2ecc71") - (a.f === "#2ecc71") || b.kn - a.kn);
-  $("panel").innerHTML = "";
-  for (const d of daten) {
-    const k = document.createElement("div"); k.className = "spot"; k.style.borderColor = d.f;
-    k.innerHTML = `<b>${esc(d.s.name)}</b><br>${urteil[d.f]}: ${tempo(d.kn)}, Böen ${tempo(d.boe)} · ${pfeil(d.g)} aus ${himmelsrichtung(d.g)}`;
+  for (let i = 0; i < neu.length; i += 40) {
+    const teil = neu.slice(i, i + 40);
+    // je Server nacheinander, mit Abstand
+    const lauf = (schlange[a.url] || Promise.resolve()).then(() => paket(art, teil))
+      .finally(() => teil.forEach(p => offen.delete(key(art, p))));
+    schlange[a.url] = lauf.then(() => pause(1200)).catch(() => {});
+    teil.forEach(p => offen.set(key(art, p), lauf));
+    warten.push(lauf);
+  }
+  return Promise.allSettled(warten);
+}
+
+/* ---------- Werte, Einheiten, Bewertung ---------- */
+const zeit = () => (Math.floor(Date.now() / 3600e3) + Number($("zeit").value)) * 3600;
+function wert(e, name, t) {
+  const h = e?.d.hourly;
+  return h ? h[name]?.[Math.round((t - h.time[0]) / 3600)] ?? null : null;
+}
+const EINHEITEN = { Bft: 0, kn: 1, "km/h": 1.852, "m/s": 0.514444, mph: 1.15078 };
+const zahl = kn => $("einheit").value === "Bft"
+  ? [1,4,7,11,17,22,28,34,41,48,56,64].filter(g => kn >= g).length
+  : Math.round(kn * EINHEITEN[$("einheit").value]);
+const tempo = kn => kn == null ? "–" : zahl(kn) + " " + $("einheit").value;
+const richtung = g => g == null ? "–" : ["N","NO","O","SO","S","SW","W","NW"][Math.round(g / 45) % 8];
+const pfeil = g => g == null ? "" : `<span class="pf" style="transform:rotate(${g + 180}deg)">↑</span>`;
+const oder = (v, einheit) => v == null ? "–" : v + einheit;
+const grenzen = () => $("level").value.split(",").map(Number);
+function urteil(kn, boe) {
+  const [min, max] = grenzen();
+  if (kn == null || boe == null) return ["#555", "Keine Daten", 0];
+  if (kn > max || boe > max + 10) return ["#e8334a", boe > max + 10 ? "Zu starke Böen" : "Zu stark", 1];
+  const boeig = boe - kn >= 10 && boe > kn * 1.5;
+  if (kn >= min) return boeig ? ["#ffd23f", "Grenzwertig: sehr böig", 3] : ["#2ecc71", "Gut", 4];
+  if (kn >= min - 3) return ["#ffd23f", "Grenzwertig", 3];
+  return ["#999", "Flaute", 2];
+}
+const stand = e => !e ? "noch keine Daten" : "Stand " + new Date(e.t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) +
+  (Date.now() - e.t > 3600e3 ? " (älter)" : "");
+
+/* ---------- Spots, Liste, Markierungen ---------- */
+const sichtbar = () => {
+  const b = map.getBounds().pad(0.1);
+  return spots.filter(s => (s === wahl || !s.strand || $("strand").checked) && b.contains([s.lat, s.lon]));
+};
+function zeigen() {
+  const t = zeit();
+  $("wann").textContent = ($("zeit").value === "0" ? "Jetzt · " : "+" + $("zeit").value + " h · ") +
+    new Date(t * 1000).toLocaleString("de-DE", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
+  const liste = sichtbar().map(s => {
+    const e = eintrag("wind", s), kn = wert(e, "wind_speed_10m", t), boe = wert(e, "wind_gusts_10m", t);
+    return { s, e, kn, boe, g: wert(e, "wind_direction_10m", t), u: urteil(kn, boe) };
+  });
+  ebene.clearLayers();
+  for (const d of liste) {
+    const aktiv = d.s === wahl, gr = aktiv ? 44 : map.getZoom() < 6 ? 14 : 20;
+    const innen = aktiv ? `${pfeil(d.g)}<br>${d.kn == null ? "–" : zahl(d.kn)}` : "";
+    const icon = L.divIcon({ className: "", iconSize: [gr, gr], html: `<div style="box-sizing:border-box;width:${gr}px;height:${gr}px;border-radius:${d.s.strand ? "4px" : "50%"};border:2px solid ${aktiv ? "#168cff" : "#fff"};background:${d.u[0]};color:#000;font:900 12px/1.3 Arial;text-align:center;padding-top:${aktiv ? 4 : 0}px">${innen}</div>` });
+    L.marker([d.s.lat, d.s.lon], { icon, title: d.s.name, zIndexOffset: aktiv ? 1000 : d.s.strand ? -100 : 0 })
+      .on("click", () => waehlen(d.s)).addTo(ebene);
+  }
+  const probleme = Object.entries(fehler).map(([a, f]) => `${a === "welle" || a === "meer" ? "Wellendaten" : "Winddaten"}: ${f}`);
+  $("status").textContent = probleme.length ? [...new Set(probleme)].join(" · ") + ". Vorhandene Daten bleiben sichtbar, neuer Versuch folgt." : "Quadrate sind Strände/Buchten, nicht zwingend Surfspots.";
+  if (wahl) return detail();
+  liste.sort((a, b) => mitte ? map.distance(mitte, [a.s.lat, a.s.lon]) - map.distance(mitte, [b.s.lat, b.s.lon]) : b.u[2] - a.u[2] || b.kn - a.kn);
+  $("panel").innerHTML = liste.length ? "" : "Keine Spots im Kartenausschnitt.";
+  for (const d of liste.slice(0, 60)) {
+    const k = document.createElement("div"); k.className = "spot"; k.style.borderColor = d.u[0];
+    k.innerHTML = `<b>${esc(d.s.name)}</b>${d.s.strand ? " <small>Strand/Bucht</small>" : ""}<br>${d.u[1]}: ${tempo(d.kn)}, Böen ${tempo(d.boe)} · ${pfeil(d.g)} aus ${richtung(d.g)}<br><small>${stand(d.e)}</small>`;
     k.onclick = () => waehlen(d.s);
     $("panel").appendChild(k);
   }
 }
 
+/* ---------- Detailansicht ---------- */
 async function waehlen(s) {
-  wahl = s; map.setView([s.lat, s.lon], Math.max(map.getZoom(), 10)); zeigen();
-  $("panel").innerHTML = "Lade " + esc(s.name) + " …";
-  const basis = `latitude=${s.lat}&longitude=${s.lon}&timeformat=unixtime&timezone=auto&forecast_days=7`;
-  try {
-    if (!s.detail) {
-      const [w, m] = await Promise.all([
-        holen(`https://api.open-meteo.com/v1/forecast?${basis}&wind_speed_unit=kn&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,precipitation,pressure_msl&daily=sunrise,sunset`),
-        holen(`https://marine-api.open-meteo.com/v1/marine?${basis}&hourly=wave_height,wave_period,wave_direction,sea_surface_temperature`).catch(() => null)
-      ]);
-      s.detail = { w, m };
-    }
-    if (wahl === s) detail(s);
-  } catch (e) { if (wahl === s) $("panel").textContent = "Daten gerade nicht erreichbar. Spot bitte nochmal anklicken."; }
+  wahl = s;
+  map.setView([s.lat, s.lon], Math.max(map.getZoom(), 10));
+  zeigen();
+  const fertig = () => { if (wahl === s) zeigen(); };
+  holen("wind", [s]).then(fertig);
+  holen("detail", [s]).then(fertig);
+  holen("meer", [s]).then(fertig);
 }
-
-function detail(s) {
-  const { w, m } = s.detail, h = w.hourly, i = start(h);
-  const orts = (t, o) => new Date((t + w.utc_offset_seconds) * 1000).toLocaleString("de-DE", { ...o, timeZone: "UTC" });
-  const uhr = t => orts(t, { hour: "2-digit", minute: "2-digit" });
-  const meer = (name, t) => { const n = m ? m.hourly.time.indexOf(t) : -1; return n < 0 ? null : m.hourly[name][n]; };
-  const welle = meer("wave_height", h.time[i]), wasser = meer("sea_surface_temperature", h.time[i]);
-  const kn = h.wind_speed_10m[i], g = h.wind_direction_10m[i];
-  const feld = (n, v) => `<div>${n}<b>${v}</b></div>`;
-  let zeilen = "", tag = "";
-  for (let n = i; n < h.time.length; n += 3) {
-    const t = h.time[n], d = orts(t, { weekday: "long", day: "numeric", month: "numeric" });
-    if (d !== tag) { tag = d; zeilen += `<tr><th colspan="7">${d}</th></tr>`; }
-    const wh = meer("wave_height", t), wr = meer("wave_direction", t);
-    zeilen += `<tr><td>${uhr(t)}</td><td style="background:${farbe(h.wind_speed_10m[n], h.wind_gusts_10m[n])};color:#000"><b>${tempo(h.wind_speed_10m[n])}</b></td>
-      <td>${tempo(h.wind_gusts_10m[n])}</td><td>${pfeil(h.wind_direction_10m[n])} ${himmelsrichtung(h.wind_direction_10m[n])}</td>
-      <td>${Math.round(h.temperature_2m[n])}°</td><td>${h.precipitation[n]} mm</td><td>${wh == null ? "–" : wh + " m " + pfeil(wr)}</td></tr>`;
+function detail() {
+  const s = wahl, e = eintrag("detail", s), m = eintrag("meer", s), P = $("panel");
+  const kopf = `<button id="zurueck">← Alle Spots</button><h2>${esc(s.name)}</h2>`;
+  const zurueck = () => $("zurueck").onclick = () => { wahl = null; zeigen(); };
+  if (!e) {
+    P.innerHTML = kopf + (fehler.detail ? `Keine Daten (${fehler.detail}).<br><br><button id="nochmal">Erneut versuchen</button>` : "Lade Vorhersage …");
+    zurueck();
+    if ($("nochmal")) $("nochmal").onclick = () => { delete fehler.detail; Object.keys(sperre).forEach(k => delete sperre[k]); waehlen(s); };
+    return;
   }
-  $("panel").innerHTML = `<button id="zurueck">← Alle Spots</button> <h2>${esc(s.name)}</h2>
-    <b style="color:${farbe(kn, h.wind_gusts_10m[i])}">Jetzt: ${urteil[farbe(kn, h.wind_gusts_10m[i])]}</b>
-    <div class="werte">
-      ${feld("WIND", tempo(kn))}${feld("BÖEN", tempo(h.wind_gusts_10m[i]))}${feld("RICHTUNG AUS", pfeil(g) + " " + himmelsrichtung(g) + " " + g + "°")}
-      ${feld("LUFT", h.temperature_2m[i] + " °C")}${feld("WASSER", wasser == null ? "–" : wasser + " °C")}${feld("WELLE", welle == null ? "–" : welle + " m")}
-      ${feld("PERIODE", welle == null ? "–" : meer("wave_period", h.time[i]) + " s")}${feld("LUFTDRUCK", Math.round(h.pressure_msl[i]) + " hPa")}${feld("SONNE", uhr(w.daily.sunrise[0]) + "–" + uhr(w.daily.sunset[0]))}
-    </div>
-    <p>Diagramm (72 h): <span style="color:#168cff">■ Wind</span> <span style="color:#ff9f43">■ Böen</span></p>
-    <div class="scroll"><canvas id="chart" width="1200" height="260"></canvas></div>
-    <p>7 Tage im 3-Stunden-Takt (Ortszeit)</p>
+  const w = e.d, h = w.hourly, t = zeit(), v = n => wert(e, n, t), mv = (n, x = t) => wert(m, n, x);
+  const orts = (x, o) => new Date(x * 1000).toLocaleString("de-DE", { ...o, timeZone: w.timezone });
+  const uhr = x => orts(x, { hour: "2-digit", minute: "2-digit" });
+  const tag = x => orts(x, { weekday: "long", day: "numeric", month: "numeric" });
+  const di = Math.max(0, w.daily.time.findIndex(x => tag(x + 43200) === tag(t)));
+  const u = urteil(v("wind_speed_10m"), v("wind_gusts_10m")), g = v("wind_direction_10m"), wg = mv("wave_direction");
+  const druck = v("pressure_msl");
+  const felder = [["WIND", tempo(v("wind_speed_10m"))], ["BÖEN", tempo(v("wind_gusts_10m"))], ["WIND AUS", `${pfeil(g)} ${richtung(g)} ${oder(g, "°")}`],
+    ["LUFT", oder(v("temperature_2m"), " °C")], ["WASSER", oder(mv("sea_surface_temperature"), " °C")], ["REGEN", oder(v("precipitation"), " mm")],
+    ["WELLE", oder(mv("wave_height"), " m")], ["PERIODE", oder(mv("wave_period"), " s")], ["WELLE AUS", `${pfeil(wg)} ${richtung(wg)}`],
+    ["LUFTDRUCK", druck == null ? "–" : Math.round(druck) + " hPa"], ["SONNENAUFGANG", uhr(w.daily.sunrise[di])], ["SONNENUNTERGANG", uhr(w.daily.sunset[di])]];
+  let zeilen = "", letzter = "";
+  for (let i = 0; i < h.time.length; i += 3) {
+    const x = h.time[i];
+    if (x < Date.now() / 1000 - 10800) continue;
+    if (tag(x) !== letzter) { letzter = tag(x); zeilen += `<tr><th colspan="7">${letzter}</th></tr>`; }
+    const kn = h.wind_speed_10m[i], boe = h.wind_gusts_10m[i], wh = mv("wave_height", x);
+    zeilen += `<tr><td>${uhr(x)}</td><td style="background:${urteil(kn, boe)[0]};color:#000"><b>${tempo(kn)}</b></td><td>${tempo(boe)}</td>
+      <td>${pfeil(h.wind_direction_10m[i])} ${richtung(h.wind_direction_10m[i])}</td><td>${oder(h.temperature_2m[i], "°")}</td><td>${oder(h.precipitation[i], " mm")}</td><td>${oder(wh, " m")}</td></tr>`;
+  }
+  const alt = P.querySelector(".scroll")?.scrollLeft || 0, oben = P.scrollTop;
+  P.innerHTML = `${kopf}<b style="color:${u[0]}">${u[1]}</b> <small>${stand(e)} · Ortszeit ${esc(w.timezone)}</small>
+    <div class="werte">${felder.map(f => `<div>${f[0]}<b>${f[1]}</b></div>`).join("")}</div>
+    <p>72 Stunden: <span style="color:#168cff">■ Wind</span> <span style="color:#ff9f43">■ Böen</span> · grün = dein Bereich</p>
+    <div class="scroll"><canvas id="chart" width="900" height="270"></canvas></div>
+    <p>7 Tage (3-Stunden-Takt)</p>
     <div class="scroll"><table><tr><th>Zeit</th><th>Wind</th><th>Böen</th><th>Richtung</th><th>Luft</th><th>Regen</th><th>Welle</th></tr>${zeilen}</table></div>
     <p><a style="color:#168cff" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}">Route planen</a></p>`;
-  $("zurueck").onclick = () => { wahl = null; zeigen(); };
-
-  const c = $("chart").getContext("2d");
-  const max = Math.max(30, ...h.wind_gusts_10m.slice(i, i + 72));
-  const x = n => 40 + n * 16, y = v => 200 - v / max * 185;
-  c.font = "12px Arial"; c.textAlign = "center";
-  const [min, hoch] = grenzen();
-  c.fillStyle = "rgba(46,204,113,.15)"; c.fillRect(40, y(Math.min(hoch, max)), 1160, y(min) - y(Math.min(hoch, max)));
-  for (let v = 0; v <= max; v += 10) {
-    c.fillStyle = "#333"; c.fillRect(40, y(v), 1160, 1);
-    c.fillStyle = "#aaa"; c.fillText(v + " kn", 18, y(v) + 4);
+  zurueck(); P.scrollTop = oben;
+  diagramm(e, orts);
+  P.querySelector(".scroll").scrollLeft = alt;
+}
+function diagramm(e, orts) {
+  const c = $("chart").getContext("2d"), h = e.d.hourly, einheit = $("einheit").value;
+  const um = kn => einheit === "Bft" ? zahl(kn) : kn * EINHEITEN[einheit];
+  const teil = { Bft: 1, kn: 10, "km/h": 20, "m/s": 5, mph: 10 }[einheit];
+  const ab = Math.max(0, Math.floor((Date.now() / 1000 - h.time[0]) / 3600));
+  const max = Math.ceil(Math.max(um(30), ...h.wind_gusts_10m.slice(ab, ab + 73).map(v => um(v || 0))) / teil) * teil;
+  const x = n => 50 + n * 11.6, y = v => 200 - v / max * 180, [min, hoch] = grenzen();
+  c.font = "13px Arial"; c.textAlign = "center";
+  c.fillStyle = "rgba(46,204,113,.18)";
+  c.fillRect(50, y(Math.min(um(hoch), max)), 835, y(um(min)) - y(Math.min(um(hoch), max)));
+  for (let v = 0; v <= max; v += teil) {
+    c.fillStyle = "#333"; c.fillRect(50, y(v), 835, 1);
+    c.fillStyle = "#aaa"; c.fillText(v, 24, y(v) + 4);
   }
-  for (const [name, col] of [["wind_speed_10m", "#168cff"], ["wind_gusts_10m", "#ff9f43"]]) {
-    c.strokeStyle = col; c.lineWidth = 3; c.beginPath();
-    for (let n = 0; n < 72; n++) c.lineTo(x(n), y(h[name][i + n]));
+  c.fillText(einheit, 24, 12);
+  for (const [name, farbe] of [["wind_speed_10m", "#168cff"], ["wind_gusts_10m", "#ff9f43"]]) {
+    c.strokeStyle = farbe; c.lineWidth = 3; c.beginPath();
+    let los = false;
+    for (let n = 0; n <= 72; n++) {
+      const v = h[name][ab + n];
+      if (v == null) { los = false; continue; }
+      los ? c.lineTo(x(n), y(um(v))) : c.moveTo(x(n), y(um(v)));
+      los = true;
+    }
     c.stroke();
   }
-  for (let n = 0; n < 72; n += 3) {
-    c.save(); c.translate(x(n), 220); c.rotate((h.wind_direction_10m[i + n] + 180) * Math.PI / 180);
-    c.fillStyle = "#fff"; c.font = "900 18px Arial"; c.fillText("↑", 0, 6); c.restore();
-    if (n % 6 === 0) { c.fillStyle = "#aaa"; c.fillText(orts(h.time[i + n], { weekday: "short", hour: "2-digit" }), x(n), 250); }
+  for (let n = 0; n <= 72; n += 6) {
+    const g = h.wind_direction_10m[ab + n], zt = h.time[ab + n];
+    if (g != null) {
+      c.save(); c.translate(x(n), 222); c.rotate((g + 180) * Math.PI / 180);
+      c.fillStyle = "#fff"; c.font = "900 20px Arial"; c.fillText("↑", 0, 7); c.restore();
+    }
+    if (zt && n % 12 === 0) { c.fillStyle = "#aaa"; c.fillText(orts(zt, { weekday: "short", hour: "2-digit" }), x(n), 256); }
   }
 }
 
-async function laden(liste) {
-  try {
-    await wind(liste); zeigen();
-    $("status").textContent = "🟢 gut · 🟡 grenzwertig · ⚪ Flaute · 🔴 zu stark. Nur Vorhersage: Vor Ort Windrichtung (ablandig!), Warnungen und Regeln prüfen.";
-  } catch (e) { $("status").textContent = "Winddaten gerade nicht erreichbar."; }
-}
-$("zeit").oninput = zeigen;
-$("level").onchange = $("einheit").onchange = () => { zeigen(); if (wahl?.detail) detail(wahl); };
-$("suche").onsubmit = async e => {
-  e.preventDefault();
-  try {
-    const g = await holen("https://photon.komoot.io/api/?limit=1&lang=de&bbox=-25,27,45,72&q=" + encodeURIComponent($("ort").value));
-    if (!g.features.length) return $("status").textContent = "Ort nicht gefunden.";
-    const [lon, lat] = g.features[0].geometry.coordinates;
-    mitte = L.latLng(lat, lon); wahl = null; map.setView(mitte, 8); zeigen();
-  } catch (x) { $("status").textContent = "Ortssuche gerade nicht erreichbar."; }
-};
-$("mehr").onclick = async () => {
-  if (map.getZoom() < 7) return $("status").textContent = "Bitte erst näher heranzoomen.";
-  $("status").textContent = "Suche weitere Spots …";
-  const b = map.getBounds(), box = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].join(",");
-  try {
-    const d = await holen("https://overpass-api.de/api/interpreter", { method: "POST",
-      body: new URLSearchParams({ data: `[out:json][timeout:60];nwr["sport"~"windsurfing"](${box});out center tags 100;` }) });
-    const neu = d.elements.filter(x => !x.tags.shop).map(x => ({ name: x.tags.name || "Windsurf-Spot", lat: x.lat ?? x.center.lat, lon: x.lon ?? x.center.lon }))
-      .filter(n => !spots.some(s => Math.abs(s.lat - n.lat) < 0.01 && Math.abs(s.lon - n.lon) < 0.01));
-    if (!neu.length) return $("status").textContent = "Hier sind keine weiteren Spots eingetragen.";
-    spots = spots.concat(neu); wahl = null; mitte = map.getCenter(); laden(neu);
-  } catch (e) { $("status").textContent = "Spot-Suche gerade nicht erreichbar."; }
-};
-laden(spots);
-</script>
-<style>
-.steuer{background:#050505e6;padding:6px;display:flex;gap:6px;border:1px solid #333}
-.steuer button.aus{background:#333}
-#welt{position:absolute;inset:0;z-index:450;pointer-events:none}
-</style>
-<script>
-// ---------- Punkte statt Pfeile ----------
-const zeigenBasis = zeigen;
-zeigen = function () {
-  zeigenBasis();
-  ebene.eachLayer(m => {
-    if (wahl && m.getLatLng().equals([wahl.lat, wahl.lon])) return; // gewählter Spot behält den Pfeil
-    const col = m.options.icon.options.html.match(/background:(#\w+)/)[1];
-    m.setIcon(L.divIcon({ className: "", iconSize: [18, 18],
-      html: `<div style="width:14px;height:14px;border-radius:50%;border:2px solid #fff;background:${col}"></div>` }));
-  });
-  feld();
-};
-$("zeit").oninput = zeigen;
-
-// ---------- Einheit und Animation direkt auf der Karte ----------
-$("einheit").add(new Option("m/s", "0.514444,m/s"));
-$("einheit").add(new Option("mph", "1.15078,mph"));
-const an = { wind: true, welle: true };
+/* ---------- Animation ---------- */
+const an = { wind: false, welle: false };
 const steuer = L.control({ position: "topright" });
 steuer.onAdd = () => {
   const d = L.DomUtil.create("div", "steuer");
-  d.appendChild($("einheit"));
-  for (const [key, name] of [["wind", "WIND"], ["welle", "WELLEN"]]) {
-    const b = L.DomUtil.create("button", "", d);
-    b.type = "button"; b.textContent = name;
-    b.onclick = () => { an[key] = !an[key]; b.classList.toggle("aus", !an[key]); };
+  const sel = L.DomUtil.create("select", "", d); sel.id = "einheit";
+  Object.keys(EINHEITEN).forEach(n => sel.add(new Option(n, n)));
+  sel.value = lies("moicyEinheit2") in EINHEITEN ? lies("moicyEinheit2") : "Bft";
+  sel.onchange = () => { merke("moicyEinheit2", sel.value); zeigen(); };
+  for (const [k, name] of [["wind", "WIND"], ["welle", "WELLEN"]]) {
+    const b = L.DomUtil.create("button", "", d); b.type = "button"; b.textContent = name; b.className = "aus";
+    b.onclick = () => { an[k] = !an[k]; b.classList.toggle("aus", !an[k]); laden(); };
   }
   L.DomEvent.disableClickPropagation(d);
   return d;
 };
 steuer.addTo(map);
 
-// ---------- Wind- und Wellenanimation ----------
-const bild = document.createElement("canvas"); bild.id = "welt";
-map.getContainer().appendChild(bild);
-const g = bild.getContext("2d");
-const SP = 8, ZE = 6;
-let raster = null, werte = [], bewegt = false, warten, anfrage = 0;
+const bild = document.createElement("canvas"); bild.id = "welt"; map.getContainer().appendChild(bild);
+const ctx = bild.getContext("2d");
+const meerBild = document.createElement("canvas"); map.getContainer().appendChild(meerBild);
+meerBild.style.cssText = "position:absolute;left:0;top:0;z-index:440;pointer-events:none";
+const mtx = meerBild.getContext("2d");
+let B = 0, H = 0, raster = [], schritt = 1, feld = [], spalten = 0, teilchen = [], wellen = [], bewegt = false;
+const ZELLE = 40;
+const ort = () => ({ x: Math.random() * B, y: Math.random() * H, alter: Math.random() * 3 });
 
-async function rasterLaden() {
-  const nr = ++anfrage, { x: w, y: h } = map.getSize(), lats = [], lons = [];
-  for (let z = 0; z < ZE; z++) for (let s = 0; s < SP; s++) {
-    const p = map.containerPointToLatLng([s / (SP - 1) * w, z / (ZE - 1) * h]).wrap();
-    lats.push(Math.max(-80, Math.min(80, p.lat)).toFixed(2)); lons.push(p.lng.toFixed(2));
-  }
-  const q = `latitude=${lats}&longitude=${lons}&timeformat=unixtime&forecast_days=4`;
-  try {
-    const [a, b] = await Promise.all([
-      holen(`https://api.open-meteo.com/v1/forecast?${q}&wind_speed_unit=kn&hourly=wind_speed_10m,wind_direction_10m`),
-      holen(`https://marine-api.open-meteo.com/v1/marine?${q}&hourly=wave_height,wave_direction`).catch(() => [])
-    ]);
-    if (nr !== anfrage) return;
-    raster = { a, b }; feld();
-  } catch (e) { raster = null; werte = []; }
-}
-
-function feld() {
-  if (!raster) return;
-  const versatz = Number($("zeit").value);
-  werte = raster.a.map((p, n) => {
-    const i = start(p.hourly) + versatz, v = p.hourly.wind_speed_10m[i];
-    const r = (p.hourly.wind_direction_10m[i] + 180) * Math.PI / 180;
-    const m = raster.b[n]?.hourly;
-    const j = m ? m.time.indexOf(p.hourly.time[i]) : -1;
-    const hoehe = j < 0 ? null : m.wave_height[j];
-    const wr = hoehe == null ? 0 : (m.wave_direction[j] + 180) * Math.PI / 180;
-    return { u: Math.sin(r) * v, v: -Math.cos(r) * v, hoehe, wr };
-  });
-}
-
-// Werte zwischen den Rasterpunkten weich berechnen
-function beiPunkt(x, y) {
-  const fx = Math.max(0, Math.min(SP - 1.001, x / bild.width * (SP - 1)));
-  const fy = Math.max(0, Math.min(ZE - 1.001, y / bild.height * (ZE - 1)));
-  const s = Math.floor(fx), z = Math.floor(fy), dx = fx - s, dy = fy - z;
-  const w = k => {
-    const n = z * SP + s;
-    return (werte[n][k] * (1 - dx) + werte[n + 1][k] * dx) * (1 - dy) +
-           (werte[n + SP][k] * (1 - dx) + werte[n + SP + 1][k] * dx) * dy;
-  };
-  return { u: w("u"), v: w("v"), nah: werte[Math.round(fy) * SP + Math.round(fx)] };
-}
-
-const neuerOrt = () => ({ x: Math.random() * bild.width, y: Math.random() * bild.height, alter: Math.random() * 90 });
-let teilchen = [], wellen = [];
 function anpassen() {
-  const { x, y } = map.getSize();
-  bild.width = x; bild.height = y;
-  teilchen = Array.from({ length: Math.min(700, Math.round(x * y / 900)) }, neuerOrt);
-  wellen = Array.from({ length: 120 }, neuerOrt);
+  const g = map.getSize(), d = Math.min(devicePixelRatio || 1, 2);
+  B = g.x; H = g.y;
+  for (const [c, k] of [[bild, ctx], [meerBild, mtx]]) {
+    c.width = B * d; c.height = H * d; c.style.width = B + "px"; c.style.height = H + "px";
+    k.setTransform(d, 0, 0, d, 0, 0);
+  }
+  teilchen = Array.from({ length: Math.min(600, Math.round(B * H / 1100)) }, ort);
+  wellen = Array.from({ length: Math.min(90, Math.round(B * H / 6000)) }, ort);
 }
-
-function lauf() {
-  requestAnimationFrame(lauf);
-  g.globalCompositeOperation = "destination-out";
-  g.fillStyle = "rgba(0,0,0,.12)"; g.fillRect(0, 0, bild.width, bild.height);
-  g.globalCompositeOperation = "source-over";
-  if (bewegt || werte.length < SP * ZE) return;
-  if (an.wind) {
-    g.strokeStyle = "rgba(20,40,90,.8)"; g.lineWidth = 1.5; g.beginPath();
-    for (const t of teilchen) {
-      const p = beiPunkt(t.x, t.y);
-      g.moveTo(t.x, t.y);
-      t.x += p.u * 0.08; t.y += p.v * 0.08;
-      g.lineTo(t.x, t.y);
-      if (++t.alter > 90 || t.x < 0 || t.y < 0 || t.x > bild.width || t.y > bild.height) Object.assign(t, neuerOrt(), { alter: 0 });
+// festes Gitter in Grad: beim Verschieben werden Punkte wiederverwendet
+function gitter() {
+  const b = map.getBounds();
+  schritt = Math.max(0.125, 2 ** Math.ceil(Math.log2((b.getEast() - b.getWest()) / 5)));
+  const punkte = () => {
+    const p = [];
+    for (let lat = Math.floor(b.getSouth() / schritt) * schritt; lat < b.getNorth() + schritt; lat += schritt)
+      for (let lon = Math.floor(b.getWest() / schritt) * schritt; lon < b.getEast() + schritt; lon += schritt)
+        p.push({ lat: Math.max(-80, Math.min(80, lat)), lon: ((lon + 540) % 360) - 180 });
+    return p;
+  };
+  raster = punkte();
+  while (raster.length > 40) { schritt *= 2; raster = punkte(); }
+}
+function berechnen() {
+  const t = zeit(); spalten = Math.ceil(B / ZELLE) + 1; feld = [];
+  for (let zy = 0; zy <= Math.ceil(H / ZELLE); zy++) for (let zx = 0; zx < spalten; zx++) {
+    const p = map.containerPointToLatLng([zx * ZELLE, zy * ZELLE]);
+    const gx = p.lng / schritt, gy = p.lat / schritt, fx = gx - Math.floor(gx), fy = gy - Math.floor(gy);
+    let u = 0, v = 0, summe = 0, welle = null, beste = 0;
+    for (const [dx, dy] of [[0,0],[1,0],[0,1],[1,1]]) {
+      const q = { lat: (Math.floor(gy) + dy) * schritt, lon: (((Math.floor(gx) + dx) * schritt + 540) % 360) - 180 };
+      const w = (dx ? fx : 1 - fx) * (dy ? fy : 1 - fy) + 0.001;
+      const e = eintrag("wind", q), kn = wert(e, "wind_speed_10m", t), g = wert(e, "wind_direction_10m", t);
+      if (kn != null && g != null) {
+        const r = g * Math.PI / 180;
+        u -= Math.sin(r) * kn * w; v += Math.cos(r) * kn * w; summe += w;
+      }
+      if (w > beste) {
+        beste = w;
+        const m = eintrag("welle", q), hoehe = wert(m, "wave_height", t), wg = wert(m, "wave_direction", t);
+        welle = hoehe == null || wg == null ? null : { hoehe, r: (wg + 180) * Math.PI / 180 };
+      }
     }
-    g.stroke();
+    feld.push({ wind: summe ? { u: u / summe, v: v / summe } : null, welle });
+  }
+}
+const bei = p => feld[Math.round(p.y / ZELLE) * spalten + Math.round(p.x / ZELLE)];
+const raus = p => p.x < 0 || p.y < 0 || p.x > B || p.y > H;
+let vorher = 0;
+function animieren(t) {
+  requestAnimationFrame(animieren);
+  const dt = Math.min(0.05, (t - vorher) / 1000); vorher = t;
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.fillStyle = `rgba(0,0,0,${Math.min(1, dt * 7)})`; ctx.fillRect(0, 0, B, H);
+  ctx.globalCompositeOperation = "source-over";
+  mtx.clearRect(0, 0, B, H);
+  if (bewegt) return;
+  if (an.wind) {
+    ctx.strokeStyle = "rgba(15,35,90,.85)"; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (const p of teilchen) {
+      const w = bei(p)?.wind;
+      p.alter += dt;
+      if (p.alter > 3 || raus(p)) Object.assign(p, ort(), { alter: 0 });
+      else if (w) {
+        ctx.moveTo(p.x, p.y); p.x += w.u * dt * 4; p.y += w.v * dt * 4; ctx.lineTo(p.x, p.y);
+      }
+    }
+    ctx.stroke();
   }
   if (an.welle) {
-    g.strokeStyle = "#168cff"; g.lineWidth = 2;
-    for (const t of wellen) {
-      const p = beiPunkt(t.x, t.y).nah;
-      if (++t.alter > 90) Object.assign(t, neuerOrt(), { alter: 0 });
-      if (p.hoehe == null) continue;
-      const tempoW = 0.25 + Math.min(p.hoehe, 4) * 0.2;
-      t.x += Math.sin(p.wr) * tempoW; t.y -= Math.cos(p.wr) * tempoW;
-      const winkel = p.wr - Math.PI / 2;
-      g.beginPath(); g.arc(t.x, t.y, 4 + Math.min(p.hoehe, 4) * 2, winkel - 0.8, winkel + 0.8); g.stroke();
+    mtx.lineCap = "round";
+    for (const p of wellen) {
+      const w = bei(p)?.welle;
+      p.alter += dt;
+      if (p.alter > 3 || raus(p)) Object.assign(p, ort(), { alter: 0 });
+      else if (w) welleMalen(p, w, dt);
     }
   }
 }
+// geschwungener Wellenkamm mit Schaumkante, blendet weich ein und aus
+function welleMalen(p, w, dt) {
+  const h = Math.min(w.hoehe, 4), v = 10 + h * 9, l = 9 + h * 4;
+  p.x += Math.sin(w.r) * v * dt; p.y -= Math.cos(w.r) * v * dt;
+  mtx.save(); mtx.translate(p.x, p.y); mtx.rotate(w.r);
+  mtx.globalAlpha = Math.max(0, Math.sin(Math.PI * p.alter / 3));
+  const kamm = (y, breite, dicke, farbe) => {
+    mtx.strokeStyle = farbe; mtx.lineWidth = dicke; mtx.beginPath();
+    mtx.moveTo(-breite, y + 4);
+    mtx.bezierCurveTo(-breite / 2, y + 3, -breite / 2, y - 3, 0, y - 3);
+    mtx.bezierCurveTo(breite / 2, y - 3, breite / 2, y + 3, breite, y + 4);
+    mtx.stroke();
+  };
+  const farbe = w.hoehe < 0.5 ? "#35b6ff" : w.hoehe < 1.5 ? "#0a6fe0" : "#3b2fb5";
+  kamm(0, l, 3 + h, farbe);
+  kamm(-2, l * 0.8, 1.2, "#fff");
+  kamm(7, l * 0.6, 1.5, farbe);
+  mtx.restore();
+}
 
-map.on("movestart zoomstart", () => { bewegt = true; clearTimeout(warten); g.clearRect(0, 0, bild.width, bild.height); });
-map.on("moveend resize", () => {
-  anpassen(); werte = []; raster = null; anfrage++; bewegt = false;
-  clearTimeout(warten); warten = setTimeout(rasterLaden, 900);
+/* ---------- Laden ---------- */
+function neuZeichnen() { berechnen(); zeigen(); }
+function laden() {
+  gitter();
+  const alle = sichtbar().slice(0, 80);
+  neuZeichnen();
+  holen("wind", [...alle, ...(an.wind ? raster : [])]).then(neuZeichnen);
+  if (an.welle) holen("welle", raster).then(neuZeichnen);
+}
+let timer;
+map.on("movestart zoomstart", () => { bewegt = true; clearTimeout(timer); ctx.clearRect(0, 0, B, H); mtx.clearRect(0, 0, B, H); });
+map.on("moveend", () => {
+  bewegt = false; gitter(); neuZeichnen();
+  clearTimeout(timer); timer = setTimeout(laden, 1200);
 });
-anpassen(); rasterLaden(); zeigen(); lauf();
+map.on("resize", anpassen);
+
+/* ---------- Suche, weitere Spots, eigener Punkt ---------- */
+let suchNr = 0;
+async function osm(abfrage) {
+  const d = await json("https://overpass-api.de/api/interpreter", { method: "POST",
+    body: new URLSearchParams({ data: `[out:json][timeout:25];${abfrage};out center tags 150;` }) });
+  return d.elements.filter(x => !x.tags?.shop)
+    .map(x => ({ name: x.tags.name || "Surfspot (ohne Namen)", lat: x.lat ?? x.center.lat, lon: x.lon ?? x.center.lon, strand: !x.tags.sport }))
+    .sort((a, b) => a.strand - b.strand);
+}
+function dazu(neu) {
+  let n = 0;
+  for (const s of neu) {
+    if (spots.some(o => { const d = map.distance([o.lat, o.lon], [s.lat, s.lon]); return d < 500 || (d < 3000 && o.name === s.name); })) continue;
+    spots.push(s); if (++n >= 60) break;
+  }
+  return n;
+}
+const melde = t => $("status").textContent = t;
+$("suche").onsubmit = async ev => {
+  ev.preventDefault();
+  const q = $("ort").value.trim(), nr = ++suchNr;
+  if (!q) { mitte = wahl = null; return zeigen(); }
+  melde("Suche Ort …");
+  let lat, lon;
+  try {
+    const g = await json("https://photon.komoot.io/api/?limit=1&lang=de&bbox=-25,27,45,72&q=" + encodeURIComponent(q));
+    if (nr !== suchNr) return;
+    if (!g.features.length) return melde("Ort nicht gefunden.");
+    [lon, lat] = g.features[0].geometry.coordinates;
+  } catch (e) { return melde("Ortssuche gerade nicht erreichbar."); }
+  mitte = L.latLng(lat, lon); wahl = null; map.setView(mitte, 11);
+  const um = `(around:20000,${lat},${lon})`;
+  try {
+    const neu = await osm(`(nwr["sport"~"windsurfing|kitesurfing"]${um};nwr["natural"~"^(beach|bay)$"]["name"]${um};)`);
+    if (nr !== suchNr) return;
+    dazu(neu); laden();
+  } catch (e) { if (nr === suchNr) melde("Spot-Suche (OpenStreetMap) gerade nicht erreichbar. Bekannte Spots werden angezeigt."); }
+};
+$("mehr").onclick = async () => {
+  if (map.getZoom() < 8) return melde("Bitte erst näher heranzoomen.");
+  const b = map.getBounds();
+  $("mehr").disabled = true; melde("Suche weitere Spots …");
+  try {
+    const n = dazu(await osm(`nwr["sport"~"windsurfing|kitesurfing"](${[b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]})`));
+    laden(); melde(n ? n + " Spots ergänzt." : "Hier sind keine weiteren Spots eingetragen.");
+  } catch (e) { melde("Spot-Suche gerade nicht erreichbar."); }
+  $("mehr").disabled = false;
+};
+map.on("click", ev => {
+  const p = ev.latlng.wrap(), s = { name: `Mein Punkt (${p.lat.toFixed(3)}, ${p.lng.toFixed(3)})`, lat: p.lat, lon: p.lng };
+  spots = spots.filter(o => o !== eigener); spots.push(s); eigener = s;
+  waehlen(s);
+});
+
+$("level").value = lies("moicyLevel") || "13,26";
+if (!$("level").value) $("level").value = "13,26";
+$("level").onchange = () => { merke("moicyLevel", $("level").value); zeigen(); };
+$("zeit").oninput = neuZeichnen;
+$("strand").onchange = laden;
+setInterval(() => {
+  if (document.hidden) return;
+  laden();
+  if (wahl) Promise.all(["detail", "meer"].map(a => holen(a, [wahl]))).then(zeigen);
+}, 15 * 60e3);
+anpassen(); laden(); requestAnimationFrame(animieren);
+})();
 </script>
 </body>
 </html>
