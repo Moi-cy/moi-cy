@@ -3,101 +3,147 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Windtest | Moi-cy</title>
+<title>?</title>
 <link href="https://fonts.googleapis.com/css2?family=Sedgwick+Ave+Display&display=swap" rel="stylesheet">
 <style>
-body{margin:0;padding:16px;background:#050505;color:#fff;font-family:Arial,sans-serif}
-h1{font:400 44px "Sedgwick Ave Display",cursive;margin:0 0 12px}
-form{display:flex;gap:8px;flex-wrap:wrap}
-input,button,select{padding:12px;background:#111;color:#fff;border:1px solid #333;font-weight:700}
-button{background:#168cff}
-#box{overflow-x:auto;border:1px solid #222}
-table{border-collapse:collapse;text-align:center;white-space:nowrap;font-size:13px}
-td,th{padding:8px 10px;border-right:1px solid #222;border-bottom:1px solid #222}
-th{position:sticky;left:0;background:#111;text-align:left}
-.tag{border-left:3px solid #168cff}
-.p{display:inline-block;font-size:20px;font-weight:900}
+html,body{margin:0;height:100%;overflow:hidden;background:#03040c;color:#fff;font-family:Arial,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#ui{position:fixed;left:0;right:0;bottom:12%;text-align:center;padding:0 16px;transition:opacity 1s}
+#frage{font:clamp(28px,5vw,48px) "Sedgwick Ave Display",cursive;margin:0 0 14px}
+input{width:min(420px,80%);padding:14px;background:#ffffff12;border:0;border-bottom:2px solid #168cff;color:#fff;font-size:18px;text-align:center;outline:0}
+#zeit{position:fixed;top:14px;width:100%;text-align:center;letter-spacing:4px;font-size:12px;color:#8ea0c8}
+#neu{position:fixed;right:10px;top:36px;background:none;border:0;color:#556;cursor:pointer}
 </style>
 </head>
 <body>
-<h1>Moi-cy Windtest</h1>
-<form id="suche">
-  <input id="ort" placeholder="Ort suchen" value="Wulfen, Fehmarn" required>
-  <select id="einheit"><option>Bft</option><option>kn</option><option>km/h</option></select>
-  <button>ANZEIGEN</button>
-</form>
-<p id="status">Lädt …</p>
-<div id="box"></div>
+<canvas id="c"></canvas>
+<div id="zeit"></div>
+<button id="neu">Himmel leeren</button>
+<form id="ui"><p id="frage"></p><input id="wort" maxlength="24" autocomplete="off" placeholder="schreib es und drück Enter"></form>
 <script>
 const $ = id => document.getElementById(id);
-let daten = null;
-const holen = async url => {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error("Fehler " + r.status);
-  return r.json();
-};
-const tempo = kn => {
-  if (kn == null) return "–";
-  const e = $("einheit").value;
-  if (e === "Bft") return [1,4,7,11,17,22,28,34,41,48,56,64].filter(g => kn >= g).length;
-  return Math.round(e === "kn" ? kn : kn * 1.852);
-};
-const farbe = kn => kn == null ? "#222" : kn < 7 ? "#dfe8f0" : kn < 11 ? "#9fe0ff" : kn < 17 ? "#5fe08a" : kn < 22 ? "#ffe04a" : kn < 28 ? "#ff9f43" : kn < 34 ? "#ff5a5a" : "#c86bff";
-const pfeil = g => g == null ? "–" : `<span class="p" style="transform:rotate(${g + 180}deg)">↑</span>`;
+const c = $("c"), x = c.getContext("2d");
+let W, H, teile = [], himmel = [], sterne = [], schritt = 0, maus = { x: -99, y: -99 };
+try { sterne = JSON.parse(localStorage.getItem("moicySterne")) || []; } catch (e) {}
+const zufall = (a, b) => a + Math.random() * (b - a);
+const speichern = () => { try { localStorage.setItem("moicySterne", JSON.stringify(sterne)); } catch (e) {} };
 
-function zeigen() {
-  if (!daten) return;
-  const { w, m } = daten, h = w.hourly;
-  const idx = h.time.map((t, i) => i).filter(i => i % 3 === 0 && h.time[i] * 1000 > Date.now() - 3 * 3600e3);
-  const zeit = (i, o) => new Date(h.time[i] * 1000).toLocaleString("de-DE", { ...o, timeZone: w.timezone });
-  const meer = (name, i) => {
-    const n = m ? m.hourly.time.indexOf(h.time[i]) : -1;
-    return n < 0 ? null : m.hourly[name][n];
-  };
-  let vorher = "";
-  const neu = idx.map(i => {
-    const tag = zeit(i, { weekday: "short", day: "numeric", month: "numeric" });
-    const wechsel = tag !== vorher;
-    vorher = tag;
-    return wechsel ? tag : "";
-  });
-  const zeile = (titel, inhalt, stil = () => "") => `<tr><th>${titel}</th>` +
-    idx.map((i, n) => `<td class="${neu[n] ? "tag" : ""}" style="${stil(i)}">${inhalt(i, n)}</td>`).join("") + "</tr>";
-  const bunt = feld => i => `background:${farbe(h[feld][i])};color:#000;font-weight:900`;
-  $("box").innerHTML = "<table>" +
-    zeile("Tag", (i, n) => neu[n]) +
-    zeile("Uhr", i => zeit(i, { hour: "2-digit" })) +
-    zeile("Wind " + $("einheit").value, i => tempo(h.wind_speed_10m[i]), bunt("wind_speed_10m")) +
-    zeile("Böen", i => tempo(h.wind_gusts_10m[i]), bunt("wind_gusts_10m")) +
-    zeile("Richtung", i => pfeil(h.wind_direction_10m[i])) +
-    zeile("Welle m", i => meer("wave_height", i) ?? "–") +
-    zeile("Periode s", i => meer("wave_period", i) ?? "–") +
-    zeile("Luft °C", i => h.temperature_2m[i] == null ? "–" : Math.round(h.temperature_2m[i])) +
-    zeile("Regen mm", i => h.precipitation[i] ?? "–") +
-    "</table>";
+function groesse() {
+  W = c.width = innerWidth; H = c.height = innerHeight;
+  himmel = Array.from({ length: Math.round(W * H / 4000) }, () => ({ x: zufall(0, W), y: zufall(0, H), r: zufall(0.2, 1.4), p: zufall(0, 6) }));
+}
+addEventListener("resize", groesse); groesse();
+
+const FRAGEN = ["Was lässt du in 2026 zurück?", "Und was holst du dir 2027?"];
+function frage() {
+  $("frage").textContent = FRAGEN[schritt];
+  $("ui").style.opacity = 1; $("wort").disabled = false; $("wort").value = ""; $("wort").focus();
 }
 
-async function suchen() {
-  $("status").textContent = "Lädt …";
-  try {
-    const g = await holen("https://photon.komoot.io/api/?limit=1&lang=de&q=" + encodeURIComponent($("ort").value));
-    if (!g.features.length) return $("status").textContent = "Ort nicht gefunden.";
-    const [lon, lat] = g.features[0].geometry.coordinates;
-    const basis = `latitude=${lat}&longitude=${lon}&timeformat=unixtime&forecast_days=7`;
-    const [w, m] = await Promise.all([
-      holen(`https://api.open-meteo.com/v1/forecast?${basis}&timezone=auto&wind_speed_unit=kn&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,precipitation`),
-      holen(`https://marine-api.open-meteo.com/v1/marine?${basis}&hourly=wave_height,wave_period`).catch(() => null)
-    ]);
-    daten = { w, m };
-    $("status").textContent = g.features[0].properties.name + " · Daten: Open-Meteo.com";
-    zeigen();
-  } catch (e) {
-    $("status").textContent = "Daten gerade nicht erreichbar (" + e.message + ").";
+// Schrift in tausende Funken verwandeln
+function funken(text) {
+  const h = document.createElement("canvas"), g = h.getContext("2d");
+  h.width = W; h.height = 200;
+  const gr = Math.min(110, W * 1.5 / Math.max(text.length, 5));
+  g.font = `${gr}px "Sedgwick Ave Display", cursive`;
+  g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff";
+  g.fillText(text, W / 2, 100);
+  const d = g.getImageData(0, 0, W, 200).data, liste = [];
+  for (let y = 0; y < 200; y += 3) for (let px = 0; px < W; px += 3)
+    if (d[(y * W + px) * 4 + 3] > 128)
+      liste.push({ x: zufall(0, W), y: H + zufall(0, 200), zx: px, zy: H * 0.38 + y - 100, vx: 0, vy: 0, a: 1 });
+  return liste;
+}
+
+function feuerwerk(px, py, ton = zufall(0, 360), n = 140) {
+  for (let i = 0; i < n; i++) {
+    const w = zufall(0, 6.28), v = zufall(20, 260);
+    teile.push({ x: px, y: py, vx: Math.cos(w) * v, vy: Math.sin(w) * v, a: 1, frei: true, farbe: `hsl(${ton + zufall(-25, 25)},100%,70%)` });
   }
 }
-$("suche").onsubmit = e => { e.preventDefault(); suchen(); };
-$("einheit").onchange = zeigen;
-suchen();
+
+const pause = ms => new Promise(r => setTimeout(r, ms));
+$("ui").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("wort").value.trim();
+  if (!text) return;
+  $("wort").disabled = true; $("ui").style.opacity = 0;
+  const wolke = funken(text);
+  teile.push(...wolke);
+  await pause(3200);
+  if (schritt === 0) {
+    // Altes zerfällt zu Asche und weht davon
+    for (const p of wolke) {
+      p.frei = true; p.farbe = `hsl(${zufall(10, 40)},90%,${zufall(40, 65)}%)`;
+      p.vx = zufall(10, 120) * (p.x / W + 0.3); p.vy = zufall(-90, 10);
+    }
+    schritt = 1;
+    await pause(2600);
+    frage();
+  } else {
+    // Vorsatz bündelt sich, steigt auf und wird ein Stern
+    const stern = { t: text, x: zufall(0.12, 0.88), y: zufall(0.12, 0.55) };
+    for (const p of wolke) { p.zx = stern.x * W + zufall(-3, 3); p.zy = stern.y * H + zufall(-3, 3); }
+    await pause(1800);
+    teile = teile.filter(p => !wolke.includes(p));
+    feuerwerk(stern.x * W, stern.y * H, 210, 320);
+    sterne.push(stern); speichern();
+    await pause(2200);
+    for (let i = 0; i < 6; i++) setTimeout(() => feuerwerk(zufall(W * 0.1, W * 0.9), zufall(H * 0.1, H * 0.6)), i * 350);
+    await pause(3000);
+    schritt = 0;
+    frage();
+  }
+};
+
+addEventListener("pointermove", e => maus = { x: e.clientX, y: e.clientY });
+c.onpointerdown = e => { maus = { x: e.clientX, y: e.clientY }; feuerwerk(e.clientX, e.clientY); };
+$("neu").onclick = () => { sterne = []; speichern(); };
+
+let vorher = 0;
+function bild(t) {
+  requestAnimationFrame(bild);
+  const dt = Math.min(0.033, (t - vorher) / 1000); vorher = t;
+  x.fillStyle = "rgba(3,4,12,.28)"; x.fillRect(0, 0, W, H);
+  x.fillStyle = "#fff";
+  for (const s of himmel) {
+    x.globalAlpha = 0.4 + 0.4 * Math.sin(t / 900 + s.p);
+    x.fillRect(s.x, s.y, s.r, s.r);
+  }
+  x.globalAlpha = 1;
+  // Deine Sterne werden zu einem Sternbild
+  x.strokeStyle = "rgba(22,140,255,.45)"; x.beginPath();
+  sterne.forEach((s, i) => i ? x.lineTo(s.x * W, s.y * H) : x.moveTo(s.x * W, s.y * H));
+  x.stroke();
+  for (const s of sterne) {
+    const px = s.x * W, py = s.y * H, nah = Math.hypot(maus.x - px, maus.y - py) < 40;
+    x.shadowBlur = 20; x.shadowColor = "#168cff";
+    x.beginPath(); x.arc(px, py, (nah ? 6 : 3.5) + Math.sin(t / 400 + px), 0, 7); x.fill();
+    x.shadowBlur = 0;
+    if (nah) { x.font = '26px "Sedgwick Ave Display", cursive'; x.textAlign = "center"; x.fillText(s.t, px, py - 16); }
+  }
+  x.globalCompositeOperation = "lighter";
+  for (const p of teile) {
+    if (p.frei) {
+      p.vy += 70 * dt; p.vx *= 0.99; p.vy *= 0.99;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.a -= dt * 0.45;
+    } else {
+      p.x += (p.zx - p.x) * dt * 3; p.y += (p.zy - p.y) * dt * 3;
+    }
+    x.globalAlpha = Math.max(0, p.a);
+    x.fillStyle = p.farbe || "#7cc4ff";
+    x.fillRect(p.x, p.y, 2.2, 2.2);
+  }
+  x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
+  teile = teile.filter(p => p.a > 0);
+}
+function countdown() {
+  const s = Math.max(0, Math.floor((new Date(2027, 0, 1) - Date.now()) / 1000));
+  $("zeit").textContent = s ? `NOCH ${Math.floor(s / 86400)} T  ${Math.floor(s / 3600) % 24} H  ${Math.floor(s / 60) % 60} MIN  ${s % 60} S` : "FROHES NEUES JAHR";
+}
+setInterval(countdown, 1000); countdown();
+requestAnimationFrame(bild);
+document.fonts.load('40px "Sedgwick Ave Display"').finally(frage);
 </script>
 </body>
 </html>
