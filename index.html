@@ -217,7 +217,7 @@
         laden(videos[0], 1);
         laden(videos[1], 2);
 
-        /* ---------- Wand, Spray, Verlauf und Bruch ---------- */
+        /* ---------- Wand, Spray und Bruch ---------- */
         const zufall = (a, b) => a + Math.random() * (b - a);
         function flaeche(w, h) {
             const c = document.createElement("canvas");
@@ -263,42 +263,6 @@
             const [logo, l] = flaeche(lw, lh);
             const [maske, m] = flaeche(lw, lh);
             const [nebel, n] = flaeche(W, H);   // Farbnebel auf der Wand
-            const [lauf, v] = flaeche(W, H);    // verlaufende Farbe
-
-            // Tropfen beginnen an der Unterkante des Logos
-            const tropfen = [];
-            let pixel = null;
-            if (hatBild) {
-                l.drawImage(bild, 0, 0, lw, lh);
-                try { pixel = l.getImageData(0, 0, lw, lh).data; } catch (e) {}
-                l.clearRect(0, 0, lw, lh);
-            }
-            for (let i = 0; i < 26; i++) {
-                const x = Math.round(lw * (0.06 + 0.88 * (i + Math.random()) / 26));
-                let y = lh * zufall(0.65, 0.8);
-                if (pixel) {
-                    let unten = lh - 1;
-                    while (unten > 0 && pixel[(unten * lw + x) * 4 + 3] < 200) unten--;
-                    y = unten - 4;
-                }
-                tropfen.push({ x: lx + x, y: ly + y, weg: 0, max: zufall(20, lh * 0.55), r: zufall(1.5, 4.5), tempo: zufall(25, 80), von: x });
-            }
-
-            function verlaufen(dt, spruehX) {
-                v.fillStyle = v.strokeStyle = "#168cff";
-                for (const t of tropfen) {
-                    if (t.von > spruehX || t.weg >= t.max) continue;
-                    const vorher = t.weg;
-                    t.weg = Math.min(t.max, t.weg + t.tempo * (1.1 - t.weg / t.max) * dt);
-                    const breite = t.r * (1.4 - 0.5 * t.weg / t.max);
-                    v.lineWidth = breite; v.lineCap = "round";
-                    v.beginPath();
-                    v.moveTo(t.x, t.y + vorher);
-                    v.lineTo(t.x, t.y + t.weg);
-                    v.stroke();
-                    kreis(v, t.x, t.y + t.weg, breite * 0.65);
-                }
-            }
 
             function maleLogo(fertig) {
                 l.globalCompositeOperation = "source-over";
@@ -311,7 +275,6 @@
                 ctx.drawImage(wand, 0, 0);
                 ctx.drawImage(nebel, 0, 0);
                 ctx.drawImage(logo, lx, ly);
-                ctx.drawImage(lauf, 0, 0);
             }
 
             function dose(x, y) {
@@ -328,11 +291,9 @@
                 ctx.restore();
             }
 
-            let anfang = null, letzte = 0, alt = 0;
+            let anfang = null, alt = 0;
             function spruehen(zeit) {
-                if (anfang === null) anfang = letzte = zeit;
-                const dt = Math.min(0.05, (zeit - letzte) / 1000);
-                letzte = zeit;
+                if (anfang === null) anfang = zeit;
                 const vergangen = zeit - anfang;
                 const f = Math.min(vergangen / DAUER, 1);
                 const x = f * lw * 1.1 - lw * 0.05;
@@ -353,7 +314,6 @@
                     }
                 }
                 alt = f;
-                verlaufen(dt, f < 1 ? x : lw);
                 maleLogo(f === 1);
 
                 if (f < 1) {
@@ -365,7 +325,7 @@
                     }
                     dose(sx, sy);
                 }
-                if (vergangen < DAUER + 1600) requestAnimationFrame(spruehen);
+                if (vergangen < DAUER + 800) requestAnimationFrame(spruehen);
                 else aufbrechen();
             }
 
